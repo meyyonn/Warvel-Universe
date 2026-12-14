@@ -1,0 +1,5 @@
+{
+  "name": "Warvel Arena",
+  "description": "Interactive Warvel Universe battle simulator with 1v1, 2v2, and 4v4 modes, character banning, animated fight theater, knockout tournaments, and Monte Carlo matchup analytics.",
+  "requestFramePermissions": []
+}

@@ -1,0 +1,1158 @@
+import type { Combatant, CombatRole, UnprofiledCharacter } from '../types/warvel';
+
+export const ROLE_META: Record<
+  CombatRole,
+  { label: string; subtitle: string; summary: string; badgeCls: string }
+> = {
+  tank: {
+    label: 'Tank',
+    subtitle: 'High Defense & Health',
+    summary: 'Massive durability and health pool designed to absorb punishment and control territory.',
+    badgeCls:
+      'border-[#dfca9e] bg-[#faf3e4] text-[#8c5e14] dark:border-[#dfa53a]/40 dark:bg-[#dfa53a]/15 dark:text-[#dfa53a]',
+  },
+  fighter: {
+    label: 'Fighter',
+    subtitle: 'Damage & HP Recovery',
+    summary: 'Sustained close-quarters combatant balancing direct physical strikes with ongoing HP recovery.',
+    badgeCls:
+      'border-[#b9d6c8] bg-[#ecf4f0] text-[#1b4b36] dark:border-[#36986d]/40 dark:bg-[#36986d]/15 dark:text-[#56b88e]',
+  },
+  ranged: {
+    label: 'Ranged',
+    subtitle: 'Range & Defense Piercing',
+    summary: 'Fights from distance using specialized projectiles, acoustic waves, or scanners that bypass armor and cover.',
+    badgeCls:
+      'border-[#b6cde0] bg-[#eef4f9] text-[#143952] dark:border-[#5398db]/40 dark:bg-[#5398db]/15 dark:text-[#85bbf0]',
+  },
+  dealer: {
+    label: 'Dealer',
+    subtitle: 'Pure Offensive Output',
+    summary: 'High-impact damage specialist focused on lethal slashes, seismic impacts, and crushing pressure.',
+    badgeCls:
+      'border-[#e3bcbc] bg-[#fbf0f0] text-[#7a1e1f] dark:border-[#e05656]/40 dark:bg-[#e05656]/15 dark:text-[#f28585]',
+  },
+  freedom: {
+    label: 'Freedom',
+    subtitle: 'Omni-Versatile Arsenal',
+    summary: 'Unrestricted archetype combining offense, defense, sustain, mobility, or rule-bending hax at once.',
+    badgeCls:
+      'border-[#d5c5eb] bg-[#f4effb] text-[#5b21b6] dark:border-[#a855f7]/45 dark:bg-[#a855f7]/15 dark:text-[#d8b4fe]',
+  },
+  infiltrator: {
+    label: 'Infiltrator',
+    subtitle: 'Deception & Impersonation',
+    summary: 'Pure physical shapeshifter built around disguise and misdirection without copied powers or high durability.',
+    badgeCls:
+      'border-[#e2c2df] bg-[#faf0f9] text-[#86198f] dark:border-[#d946ef]/40 dark:bg-[#d946ef]/15 dark:text-[#f0abfc]',
+  },
+};
+
+export const COMBATANTS: Combatant[] = [
+  {
+    id: 'alkefor',
+    name: 'Alkefor',
+    fullName: 'Al-Karim Fatani',
+    shortLabel: 'Alkefor',
+    title: 'Master Sorcerer & Undefeated Chess Tactician',
+    category: 'cosmic',
+    role: 'freedom',
+    roleNote:
+      'Versatile master sorcerer wielding strategic chess-based magic, tactical foresight, and command of Titran.',
+    maxHp: 190,
+    chargedEvery: 2,
+    ultMaxCharge: 100,
+    species: 'Human',
+    stats: { offense: 84, defense: 80, tactics: 99, hax: 90, mobility: 76 },
+    tier: 88,
+    tags: ['Chess Sorcery', 'Undefeated Chess', 'Master Sorcery'],
+    kit: [
+      {
+        id: 'alk_passive',
+        slot: 'passive',
+        name: 'Undefeated Chess Intellect',
+        summary:
+          'Never lost a single chess match; reads complicated positions, battlefield risks, and grants +10 Ultimate charge per exchange.',
+        effectKind: 'control',
+        powerRatio: 0.9,
+        triggerRequirement: 'Always Active',
+        ultGain: 10,
+      },
+      {
+        id: 'alk_sorcery',
+        slot: 'attack',
+        name: 'Master Sorcery Bolt',
+        summary:
+          'Versatile arcane projectile beyond basic spellcasting, building tactical tempo (+30 Ult charge, +1 Charged stack).',
+        effectKind: 'damage',
+        powerRatio: 1.05,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 30,
+      },
+      {
+        id: 'alk_chess_sorcery',
+        slot: 'charged',
+        name: 'Chess-Based Sorcery Gambit',
+        summary:
+          'After 2 basic attacks, executes an L-step chess-calculated arcane burst that pierces conventional blocks (+45 Ult charge).',
+        effectKind: 'burst',
+        powerRatio: 1.24,
+        triggerRequirement: 'After 2 Basic Attacks',
+        ultGain: 45,
+      },
+      {
+        id: 'alk_ult',
+        slot: 'ultimate',
+        name: 'Royal Owner of Titran',
+        summary:
+          'Requires 100 Ultimate charge. Invokes exclusive command over the 2,000-ft Celestial Guardian Titran—forcing solo Titran to stand down or unleashing a Royal Seal wave.',
+        effectKind: 'control',
+        powerRatio: 1.42,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: 'By exclusive Royal Ownership—the board is already checkmated.',
+      },
+    ],
+    abilities: [
+      'Chess-Based Sorcery: Incorporates chess principles directly into extensive, versatile sorcery rather than relying on a single technique.',
+      'Undefeated Chess Mastery: Discovered chess relatively late yet has never lost a single match, reading complex positions effortlessly.',
+      'Master Sorcerer & Magical Versatility: Progressed well beyond basic spellcasting to wield broad, adaptable magical applications.',
+      'Royal Owner of Titran: Holds the exclusive, absolute loyalty of the 2,000-ft Celestial Guardian Titran.',
+    ],
+    weakness:
+      'Relies on strategic sorcery and tactical calculation rather than unconfirmed reality-warping or physical brute force.',
+    loreNote:
+      'Strategic mastermind whose undefeated chess intellect guides his extensive magical versatility across every confrontation.',
+    sigil: 'chess',
+  },
+  {
+    id: 'allen',
+    name: 'Allen',
+    fullName: 'Allen (Son of Zach)',
+    shortLabel: 'Allen',
+    title: "Earth's Energy-Absorbing Alien Protector",
+    category: 'powerhouse',
+    role: 'freedom',
+    roleNote:
+      'Full-spectrum energy manipulator combining broad absorption, storage, flight, thermal beams, and explosive projection.',
+    maxHp: 220,
+    chargedEvery: 2,
+    ultMaxCharge: 100,
+    species: 'Alien Hybrid',
+    stats: { offense: 88, defense: 85, tactics: 62, hax: 80, mobility: 90 },
+    tier: 85,
+    tags: ['Energy Absorption', 'Energy Conversion', 'Superheated Vision'],
+    kit: [
+      {
+        id: 'allen_passive',
+        slot: 'passive',
+        name: 'Broad Energy Absorption & Storage',
+        summary:
+          'Absorbs incoming thermal, kinetic, plasma, solar, and acoustic hits, storing energy and converting incoming blasts into +22 Ultimate charge.',
+        effectKind: 'absorb',
+        powerRatio: 0.95,
+        triggerRequirement: 'Always Active (On Energy Hit)',
+        ultGain: 22,
+      },
+      {
+        id: 'allen_proj',
+        slot: 'attack',
+        name: 'Energy Conversion & Punch',
+        summary:
+          'Converts stored energy into superhuman kinetic-energy strikes and plasma shots (+28 Ult charge, +1 Charged stack).',
+        effectKind: 'damage',
+        powerRatio: 1.06,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 28,
+      },
+      {
+        id: 'allen_vision',
+        slot: 'charged',
+        name: 'Flight & Superheated Vision',
+        summary:
+          'After 2 basic attacks, takes aerial flight and fires twin concentrated thermal heat beams from his eyes (+44 Ult charge).',
+        effectKind: 'damage',
+        powerRatio: 1.22,
+        triggerRequirement: 'After 2 Basic Attacks',
+        ultGain: 44,
+      },
+      {
+        id: 'allen_ult',
+        slot: 'ultimate',
+        name: 'Explosive Energy Detonation',
+        summary:
+          'Requires 100 Ultimate charge. Releases every ounce of stored and absorbed energy at once in an arena-wide solar detonation.',
+        effectKind: 'burst',
+        powerRatio: 1.48,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: 'Every absorbed spark returns at once—Explosive Energy Detonation!',
+      },
+    ],
+    abilities: [
+      'Broad Energy Absorption & Storage: Absorbs kinetic, thermal, heat, solar, atomic, molecular, plasma, and opponent energy blasts, storing them for later use.',
+      'Energy Conversion & Projection: Converts stored energy into other offensive forms—energy punches, blasts, concentrated shots, plasma blasts, and explosive detonations.',
+      'Flight & Superheated Vision: Emits intense thermal heat beams from his eyes alongside aerial flight and superhuman physical strength.',
+    ],
+    weakness:
+      'Direct energy manipulation and superhuman combat do not grant immunity against conceptual reality defiance or force-immune guardians.',
+    loreNote:
+      'Versatile energy manipulator whose power set forms a complete absorption, storage, conversion, and projection loop.',
+    sigil: 'solar',
+  },
+  {
+    id: 'anti_zero',
+    name: 'Anti-Zero',
+    fullName: 'Anti-Zero',
+    shortLabel: 'Anti-Zero',
+    title: 'Existence-Defying Anomaly',
+    category: 'cosmic',
+    role: 'freedom',
+    roleNote:
+      'Rule-violating anomaly unconstrained by physics, chemistry, biology, logic, space, or plot structure.',
+    maxHp: 999,
+    chargedEvery: 2,
+    ultMaxCharge: 100,
+    species: 'Creation Anomaly',
+    stats: { offense: 99, defense: 99, tactics: 42, hax: 100, mobility: 94 },
+    tier: 100,
+    tags: ['Reality Defiance', 'Rule Violation', 'Existence Anomaly'],
+    kit: [
+      {
+        id: 'az_passive',
+        slot: 'passive',
+        name: 'Existence Anomaly',
+        summary:
+          'Unrecognized by natural laws; ignores normal defense scaling and generates +18 Ultimate charge every exchange (lacks omniscience).',
+        effectKind: 'bypass',
+        powerRatio: 1.1,
+        triggerRequirement: 'Always Active',
+        ultGain: 18,
+      },
+      {
+        id: 'az_phys',
+        slot: 'attack',
+        name: 'Physics, Chemistry & Biology Violation',
+        summary:
+          'Defies natural material and biological rules to force impossible damage (+34 Ult charge, +1 Charged stack).',
+        effectKind: 'bypass',
+        powerRatio: 1.24,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 34,
+      },
+      {
+        id: 'az_logic',
+        slot: 'charged',
+        name: 'Logic & Reality Rule Violation',
+        summary:
+          'After 2 basic attacks, directly overrides whether enemy barriers, guards, or immunities are allowed to function (+48 Ult charge).',
+        effectKind: 'bypass',
+        powerRatio: 1.36,
+        triggerRequirement: 'After 2 Basic Attacks',
+        ultGain: 48,
+      },
+      {
+        id: 'az_ult',
+        slot: 'ultimate',
+        name: 'Spatial, Multiversal & Plot Defiance',
+        summary:
+          'Requires 100 Ultimate charge. Tears through spatial boundaries, multiversal limits, and narrative rules to shatter the target.',
+        effectKind: 'burst',
+        powerRatio: 1.6,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: 'Creation never wrote rules that bind an error—Logic & Plot Defied.',
+      },
+    ],
+    abilities: [
+      'Physics, Chemistry, Biology & Logic Violation: Defies physical, chemical, biological, and logical rules, producing outcomes normally considered impossible.',
+      'Spatial, Multiversal & Plot Logic Violation: Surpasses conventional spatial, causal, multiversal, and narrative expectations determining what can occur.',
+      'Unrecognized Existence Anomaly: Reality does not register his existence as natural, though beings can still perceive him with their eyes.',
+    ],
+    weakness:
+      'Does not possess omniscience or God-level intelligence; his understanding and awareness of consequences remain limited.',
+    loreNote:
+      'An error in creation who violates the fundamental rules governing reality rather than casting conventional magic.',
+    sigil: 'paradox',
+  },
+  {
+    id: 'don_claire',
+    name: 'Don Claire',
+    fullName: 'Don Claire',
+    shortLabel: 'Don Claire',
+    title: 'Supernatural Mercenary',
+    category: 'tactical',
+    role: 'ranged',
+    roleNote:
+      'Stealth marksman pairing Blend + Hide and Seek with non-phaseable, demon-harming infinite-ammo Mystical Guns.',
+    maxHp: 155,
+    chargedEvery: 2,
+    ultMaxCharge: 100,
+    species: 'Human (Tibetan Monk Trained)',
+    stats: { offense: 76, defense: 66, tactics: 91, hax: 74, mobility: 79 },
+    tier: 74,
+    tags: ['Blend + Hide & Seek', 'Mystical Guns', 'Bag Lubeg'],
+    kit: [
+      {
+        id: 'dc_passive',
+        slot: 'passive',
+        name: 'Tibetan Monk Training & Demon Pact',
+        summary:
+          'Superhuman conditioning from Tibetan monks paired with an internal demon pact (+12 Ultimate charge per turn).',
+        effectKind: 'defense',
+        powerRatio: 0.92,
+        triggerRequirement: 'Always Active',
+        ultGain: 12,
+      },
+      {
+        id: 'dc_blend',
+        slot: 'attack',
+        name: 'Blend + Hide and Seek Shot',
+        summary:
+          'Blends into lit surfaces (activating Hide and Seek so foes fail to register him) and fires (+28 Ult charge, +1 Charged stack).',
+        effectKind: 'stealth',
+        powerRatio: 1.04,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 28,
+      },
+      {
+        id: 'dc_bag',
+        slot: 'charged',
+        name: 'Bag Lubeg Ambush',
+        summary:
+          'After 2 basic attacks, summons registered weapons instantaneously through his hands, arms, or feet for a sudden flank (+44 Ult charge).',
+        effectKind: 'control',
+        powerRatio: 1.18,
+        triggerRequirement: 'After 2 Basic Attacks',
+        ultGain: 44,
+      },
+      {
+        id: 'dc_ult',
+        slot: 'ultimate',
+        name: 'Two Mystical Guns: Demon Barrage',
+        summary:
+          'Requires 100 Ultimate charge. Unleashes infinite-ammo demonic rounds that cannot be phased through and directly wound ghosts and cosmic devils.',
+        effectKind: 'burst',
+        powerRatio: 1.4,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: 'No ghost, phase, or devil walks past these bullets—Two Mystical Guns!',
+      },
+    ],
+    abilities: [
+      'Blend + Hide and Seek: Blends into any surface—even in light—and while active, Hide and Seek stops others from registering his presence.',
+      'Two Mystical Guns (Demon Pact): Dual infinite-ammo firearms that cannot be phased through and harm supernatural beings like ghosts and demons.',
+      'Bag Lubeg: Expandable hidden-capacity storage where registered gear can be summoned instantly through his hands, arms, or feet.',
+      'Tibetan Superhuman Training: Trained by Tibetan monks to achieve superhuman physical capabilities.',
+    ],
+    weakness:
+      'Hide and Seek requires Blend to remain active; Blend does not grant phasing through solid objects or guarantee total sensory undetectability.',
+    loreNote:
+      'Forged an internal demon pact to gain the supernatural arsenal needed to protect his sister.',
+    sigil: 'pistols',
+  },
+  {
+    id: 'gigamonit',
+    name: 'Gigamonit Nortsar',
+    fullName: 'Gigamonit Nortsar',
+    shortLabel: 'Gigamonit',
+    title: 'Spatial & Gravitational Titan',
+    category: 'powerhouse',
+    role: 'dealer',
+    roleNote:
+      'Crushing offensive powerhouse combining 360-degree tracking, Colossal Density Shift, gravitational pressure, and seismic shockwaves.',
+    maxHp: 270,
+    chargedEvery: 3,
+    ultMaxCharge: 100,
+    species: 'Galactic Titan',
+    stats: { offense: 95, defense: 90, tactics: 78, hax: 70, mobility: 84 },
+    tier: 89,
+    tags: ['Tri-Ocular Vision', "Conqueror's Impact", "Dominator's Domain"],
+    kit: [
+      {
+        id: 'giga_passive',
+        slot: 'passive',
+        name: 'Tri-Ocular Spatial Perception',
+        summary:
+          '360-degree vision with zero blind spots spots Blend, Smoke, and Disguise instantly (forehead mark is cosmetic only).',
+        effectKind: 'control',
+        powerRatio: 0.96,
+        triggerRequirement: 'Always Active',
+        ultGain: 10,
+      },
+      {
+        id: 'giga_density',
+        slot: 'attack',
+        name: 'Colossal Density Strike',
+        summary:
+          'Increases body density to resist throws/stagger and deliver heavy kinetic blows (+26 Ult charge, +1 Charged stack).',
+        effectKind: 'damage',
+        powerRatio: 1.08,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 26,
+      },
+      {
+        id: 'giga_domain',
+        slot: 'charged',
+        name: "Dominator's Domain",
+        summary:
+          "After 3 basic attacks, projects wide-area gravitational pressure slowing target mobility and crushing fragile shields (+46 Ult charge).",
+        effectKind: 'control',
+        powerRatio: 1.24,
+        triggerRequirement: 'After 3 Basic Attacks',
+        ultGain: 46,
+      },
+      {
+        id: 'giga_ult',
+        slot: 'ultimate',
+        name: "Conqueror's Impact",
+        summary:
+          'Requires 100 Ultimate charge. Unleashes a cataclysmic seismic blow sending barrier-shattering shockwaves across the arena.',
+        effectKind: 'burst',
+        powerRatio: 1.48,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: "Zero blind spots. Crushing gravity. Feel Conqueror's Impact!",
+      },
+    ],
+    abilities: [
+      'Tri-Ocular Spatial Perception: Grants 360-degree vision with zero blind spots, advanced depth perception, and high-speed movement tracking.',
+      "Conqueror's Impact: Physical strikes unleash devastating seismic shockwaves, kinetic feedback, and barrier-shattering environmental destruction.",
+      'Colossal Density Shift: Increases physical density and weight to resist displacement, staggering, and gravitational forces.',
+      "Dominator's Domain: Projects wide-area gravitational and physical pressure that slows enemy reactions and crushes fragile constructs.",
+    ],
+    weakness:
+      'Relies on spatial awareness, gravitational pressure, and seismic physical force rather than mystical hax; forehead eye marking is purely cosmetic.',
+    loreNote:
+      'Combines 360-degree spatial tracking with battlefield-wide gravitational pressure and seismic blows.',
+    sigil: 'eye',
+  },
+  {
+    id: 'gingson',
+    name: 'Gingson',
+    fullName: 'Gingson',
+    shortLabel: 'Gingson',
+    title: 'The Restless Gambler',
+    category: 'cosmic',
+    role: 'freedom',
+    roleNote:
+      '1,000/sec gambling powerhouse rolling power-ups, healing, untouchability, immortality, coins, and one-hit deadly weapons.',
+    maxHp: 210,
+    chargedEvery: 2,
+    ultMaxCharge: 100,
+    species: 'Empowered Human',
+    stats: { offense: 94, defense: 86, tactics: 79, hax: 95, mobility: 72 },
+    tier: 90,
+    tags: ['1,000 Rolls/Sec', 'One-Hit Weapons', 'Coin Throws'],
+    kit: [
+      {
+        id: 'ging_passive',
+        slot: 'passive',
+        name: 'Supernatural Wristwatch (1,000/sec)',
+        summary:
+          'Unremovable watch executes 1,000 gambles/sec—granting power-ups, untouchability, shields, or rapid +Ultimate charge bursts.',
+        effectKind: 'gamble',
+        powerRatio: 1.0,
+        triggerRequirement: 'Always Active (1,000 Rolls/Sec)',
+        ultGain: 16,
+      },
+      {
+        id: 'ging_coins',
+        slot: 'attack',
+        name: 'Random Coin Throws',
+        summary:
+          'Generates endless coins in hand and hurls them with randomized supernatural impact multipliers (+28 Ult charge, +1 Charged stack).',
+        effectKind: 'gamble',
+        powerRatio: 1.08,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 28,
+      },
+      {
+        id: 'ging_heal',
+        slot: 'charged',
+        name: 'Palm Healing & Curse Removal',
+        summary:
+          'After 2 basic attacks, rolls palm energy to heal living flesh (+25% HP), purge curses/poison, and toss a loaded coin (+44 Ult charge).',
+        effectKind: 'defense',
+        powerRatio: 1.06,
+        triggerRequirement: 'After 2 Basic Attacks',
+        ultGain: 44,
+      },
+      {
+        id: 'ging_ult',
+        slot: 'ultimate',
+        name: 'One-Use Deadly Weapon',
+        summary:
+          'Requires 100 Ultimate charge. Summons a single-use katana, scythe, or sniper rifle capable of killing any touchable target in one hit before vanishing.',
+        effectKind: 'burst',
+        powerRatio: 1.55,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: '1,000 rolls a second—and the watch just landed on One-Use Deadly Weapon!',
+      },
+    ],
+    abilities: [
+      'Supernatural Wristwatch (1,000/sec): Unremovable summonable watch rolls up to 1,000 random gambles per second—power-ups, regeneration, protection fields, untouchability, invisibility, and immortality.',
+      'One-Use Deadly Weapons: Summoned weapons (katana, scythe, sniper rifle, Glock, spear, etc.) kill any touchable foe in one hit, vanishing after single use.',
+      'Coin Generation & Palm Healing: Throws generated coins that trigger random effects on hit; palm energy heals living beings and cures diseases and curses.',
+    ],
+    weakness:
+      'Rewards depend entirely on random gambling rolls rather than luck control; one-use weapons cannot kill untouchable opponents, and healing cannot resurrect the dead.',
+    loreNote:
+      'Gambles at blinding speed through an unremovable wristwatch alongside endless randomized coin throws.',
+    sigil: 'roulette',
+  },
+  {
+    id: 'hazarillo',
+    name: 'Hazarillo',
+    fullName: 'Hazarillo',
+    shortLabel: 'Hazarillo',
+    title: 'The Toxic Armadillo',
+    category: 'powerhouse',
+    role: 'tank',
+    roleNote:
+      'Near-impenetrable armored hide enduring blasts unharmed while punishing melee foes with controlled rolling slams and corrosive poison.',
+    maxHp: 260,
+    chargedEvery: 2,
+    ultMaxCharge: 100,
+    species: 'Mutated Human',
+    stats: { offense: 78, defense: 89, tactics: 56, hax: 64, mobility: 72 },
+    tier: 72,
+    tags: ['Corrosive Poison', 'Near-Impenetrable', 'Controlled Roll'],
+    kit: [
+      {
+        id: 'haz_passive',
+        slot: 'passive',
+        name: 'Near-Impenetrable Skin',
+        summary:
+          'Exceptionally tough natural hide dampens physical/blade impacts and builds +16 Ultimate charge when tanking enemy hits.',
+        effectKind: 'defense',
+        powerRatio: 0.94,
+        triggerRequirement: 'Always Active (On Hit Tanked)',
+        ultGain: 16,
+      },
+      {
+        id: 'haz_jump',
+        slot: 'attack',
+        name: 'Superhigh Jump & Strength Slam',
+        summary:
+          'Leaps skyward before slamming down with immense close-range strength (+28 Ult charge, +1 Charged stack).',
+        effectKind: 'damage',
+        powerRatio: 1.08,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 28,
+      },
+      {
+        id: 'haz_roll',
+        slot: 'charged',
+        name: 'Controlled Armadillo Roll',
+        summary:
+          'After 2 basic attacks, curls into a practised spinning armored shell ramming straight through enemy defenses (+44 Ult charge).',
+        effectKind: 'damage',
+        powerRatio: 1.22,
+        triggerRequirement: 'After 2 Basic Attacks',
+        ultGain: 44,
+      },
+      {
+        id: 'haz_ult',
+        slot: 'ultimate',
+        name: 'Corrosive Contact Poison Surge',
+        summary:
+          'Requires 100 Ultimate charge. Saturates heavy blows in deadly acid-like poison that burns enemy skin over time (scales against target skin resistance).',
+        effectKind: 'burst',
+        powerRatio: 1.38,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: 'Armored shell locked—feel the burn of Corrosive Contact Poison!',
+      },
+    ],
+    abilities: [
+      'Extraordinary Durability: Nearly impenetrable skin withstands tremendous impacts and powerful detonations with barely a scratch.',
+      'Deadly Corrosive Poison: Physical strikes leave contact poison that burns skin like acid, with severity scaling against target skin resistance.',
+      'Superhuman Strength, High Jumping & Controlled Rolling: Combines immense close-range strength and superhigh leaps with practised armadillo-like rolling strikes.',
+    ],
+    weakness:
+      'Poison severity scales down against extreme skin resistance or acid-immune armor; combat toolkit is primarily close-range physical.',
+    loreNote:
+      'Pairs near-impenetrable hide and practised rolling momentum with acid-like corrosive contact toxins.',
+    sigil: 'hazard',
+  },
+  {
+    id: 'morphing',
+    name: 'Morphing',
+    fullName: 'Morphing',
+    shortLabel: 'Morphing',
+    title: 'Master Shapeshifter & Physical Copycat',
+    category: 'tactical',
+    role: 'infiltrator',
+    roleNote:
+      'Pure physical & vocal shapeshifter relying on impersonation and limb trickery without power copying or reactive mutation.',
+    maxHp: 130,
+    chargedEvery: 2,
+    ultMaxCharge: 100,
+    species: 'Mutated Human (Shapeshifter)',
+    stats: { offense: 64, defense: 60, tactics: 86, hax: 64, mobility: 76 },
+    tier: 64,
+    tags: ['Shapeshifting', 'Voice Imitation', 'Limb Morphing'],
+    kit: [
+      {
+        id: 'morph_passive',
+        slot: 'passive',
+        name: 'Age-10 Shapeshift Mastery',
+        summary:
+          'Complete biological shapeshifting control since age ten (+12 Ult charge per turn). Copies physical form & voice only—never powers.',
+        effectKind: 'deceive',
+        powerRatio: 0.88,
+        triggerRequirement: 'Always Active',
+        ultGain: 12,
+      },
+      {
+        id: 'morph_limb',
+        slot: 'attack',
+        name: 'Independent Limb Morphing',
+        summary:
+          'Alters individual limb reach and proportions mid-strike without shifting his entire body (+28 Ult charge, +1 Charged stack).',
+        effectKind: 'deceive',
+        powerRatio: 1.02,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 28,
+      },
+      {
+        id: 'morph_voice',
+        slot: 'charged',
+        name: 'Voice & Fingerprint Feint',
+        summary:
+          'After 2 basic attacks, imitates target voice and markers with ~99% fidelity to bait hesitation and ambush (+44 Ult charge).',
+        effectKind: 'stealth',
+        powerRatio: 1.14,
+        triggerRequirement: 'After 2 Basic Attacks',
+        ultGain: 44,
+      },
+      {
+        id: 'morph_ult',
+        slot: 'ultimate',
+        name: 'Complete Physical Impersonation',
+        summary:
+          'Requires 100 Ultimate charge. Assumes the target’s exact build, height, and likeness to launch a multi-angle shadow ambush (form only).',
+        effectKind: 'deceive',
+        powerRatio: 1.3,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: 'Same face. Same voice. Zero hesitation—Complete Physical Impersonation.',
+      },
+    ],
+    abilities: [
+      'Complete Physical Transformation: Alters facial features, skin tone, hair, height, age, gender, fingerprints, and bodily proportions to impersonate anyone.',
+      'Voice Imitation & Physical Impersonation: Precisely reproduces a target’s vocal traits and identifying markers for high-stakes infiltration.',
+      'Independent Body-Part Transformation: Modifies individual limbs or features mid-movement without shifting his entire body.',
+    ],
+    weakness:
+      'Physical transformation does not copy memories, knowledge, or supernatural abilities, and offers no reactive mutation or adaptation.',
+    loreNote:
+      'Struggled with shapeshifting in early youth before mastering complete physical control by age ten.',
+    sigil: 'morph',
+  },
+  {
+    id: 'satanstar',
+    name: 'Satanstar',
+    fullName: 'Satanstar',
+    shortLabel: 'Satanstar',
+    title: 'Cosmic Devil · Ruler of Hell',
+    category: 'cosmic',
+    role: 'freedom',
+    roleNote:
+      'Cosmic Ruler of Hell wielding Hellfire, barriers, regeneration, magic absorption, reality/soul/dimensional manipulation, and Infinite Loop.',
+    maxHp: 320,
+    chargedEvery: 2,
+    ultMaxCharge: 100,
+    species: 'Cosmic Entity / Devil (Outside Universe)',
+    stats: { offense: 97, defense: 94, tactics: 82, hax: 97, mobility: 92 },
+    tier: 96,
+    tags: ['Reality & Soul', 'Infinite Loop', 'Hellfire'],
+    kit: [
+      {
+        id: 'sat_passive',
+        slot: 'passive',
+        name: 'Magic Absorption & Devil Regeneration',
+        summary:
+          'Ruler of Hell from outside the universe; absorbs incoming magic into +18 Ult charge, shifts size, and regenerates wounds.',
+        effectKind: 'absorb',
+        powerRatio: 1.05,
+        triggerRequirement: 'Always Active',
+        ultGain: 18,
+      },
+      {
+        id: 'sat_hellfire',
+        slot: 'attack',
+        name: 'Hellfire & Mystical Barrier',
+        summary:
+          'Hurls true hellfire meteors and projections while summoning mystical shields (+30 Ult charge, +1 Charged stack).',
+        effectKind: 'damage',
+        powerRatio: 1.2,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 30,
+      },
+      {
+        id: 'sat_reality',
+        slot: 'charged',
+        name: 'Reality, Soul & Dimensional Warp',
+        summary:
+          'After 2 basic attacks, alters reality and directly strikes the target’s soul across warped dimensions (+46 Ult charge).',
+        effectKind: 'bypass',
+        powerRatio: 1.36,
+        triggerRequirement: 'After 2 Basic Attacks',
+        ultGain: 46,
+      },
+      {
+        id: 'sat_ult',
+        slot: 'ultimate',
+        name: 'Infinite Loop & Hell Troop Summon',
+        summary:
+          'Requires 100 Ultimate charge. Locks targets inside an indefinite Infinite Loop, summons the realm of Hell, and deploys troops stronger than all devils.',
+        effectKind: 'burst',
+        powerRatio: 1.54,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: 'Hell opens above you—step into an eternal Infinite Loop!',
+      },
+    ],
+    abilities: [
+      'Reality, Soul & Dimensional Manipulation: Distinctly warps reality, directly affects souls, alters dimensions, manipulates his size, and traps foes inside an Infinite Loop.',
+      'Hellfire, Hell Summoning & Sorcery: Commands true hellfire, summons the realm of Hell itself, opens portals, erects mystical barriers, and launches mystical projectiles.',
+      'Magic Absorption, Transformation & Troop Summoning: Absorbs incoming magic, assumes any being’s form, regenerates supernaturally, and summons troops stronger than all devils.',
+    ],
+    weakness:
+      'Transforming into another being does not automatically grant their powers or memories; threatened primarily by rule-breaking anomalies or supreme energy absorbers.',
+    loreNote:
+      'Ruler of Hell from outside the universe commanding sorcery, soul manipulation, and invincible devil-surpassing troops.',
+    sigil: 'hellstar',
+  },
+  {
+    id: 'slivetireste',
+    name: 'Slivetireste',
+    fullName: 'Slivestre Tyrique',
+    shortLabel: 'Slivetireste',
+    title: 'Tactical Support Strategist',
+    category: 'tactical',
+    role: 'ranged',
+    roleNote:
+      'High-IQ tech specialist piercing concealment via X-Ray & microwaves while remotely detonating Holo-Map bombs and Whiplash.',
+    maxHp: 140,
+    chargedEvery: 2,
+    ultMaxCharge: 100,
+    species: 'Human (No Superpowers)',
+    stats: { offense: 62, defense: 75, tactics: 98, hax: 54, mobility: 72 },
+    tier: 68,
+    tags: ['Extraordinary IQ', 'Holo-Mapping', 'Tri-Mode Whiplash'],
+    kit: [
+      {
+        id: 'sliv_passive',
+        slot: 'passive',
+        name: 'Extraordinary IQ & Indestructible Costume',
+        summary:
+          'Genius intellect inside an acid-proof, cut-proof, wear-proof suit (body inside remains human; builds +14 Ult charge per scan).',
+        effectKind: 'defense',
+        powerRatio: 0.9,
+        triggerRequirement: 'Always Active',
+        ultGain: 14,
+      },
+      {
+        id: 'sliv_scan',
+        slot: 'attack',
+        name: 'X-Ray & Microwave Scan Shot',
+        summary:
+          'Exposes Blend/Smoke/Disguise via X-Ray & microwaves while plotting holo-traps (+30 Ult charge, +1 Charged stack).',
+        effectKind: 'control',
+        powerRatio: 1.02,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 30,
+      },
+      {
+        id: 'sliv_whip',
+        slot: 'charged',
+        name: 'Tri-Mode Whiplash (Shock/Fire/Ice)',
+        summary:
+          'After 2 basic attacks, glides by cape and fires Shock, Incinerate, or Coldsnap whip modes matched to target weaknesses (+44 Ult charge).',
+        effectKind: 'damage',
+        powerRatio: 1.18,
+        triggerRequirement: 'After 2 Basic Attacks',
+        ultGain: 44,
+      },
+      {
+        id: 'sliv_ult',
+        slot: 'ultimate',
+        name: 'Holo-Mapping Detonation',
+        summary:
+          'Requires 100 Ultimate charge. Remotely detonates every pre-placed bomb, trap, and electric snare locked on his battlefield holo-map.',
+        effectKind: 'burst',
+        powerRatio: 1.36,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: 'Every blind spot mapped. Every trap armed—Holo-Mapping Detonation!',
+      },
+    ],
+    abilities: [
+      'Extraordinary Intelligence & Holo-Mapping: One of the highest IQs recorded; remotely triggers pre-placed bombs, traps, and electric shocks via holo-map.',
+      'Indestructible Costume & Gliding Cape: Suit material is immune to acid, cutting, and physical wear (without making his inner body indestructible), paired with an aerial gliding cape.',
+      'Retractable Whiplash, X-Ray Helmet & Danger Sense: Wrist whiplash deals Shock, Incinerate, or Coldsnap; X-ray helmet pierces cover while leg-wrist microwaves read held gear and emotion.',
+    ],
+    weakness:
+      'Possesses no supernatural superpowers and relies on tactical preparation, equipment coordination, and battlefield analysis.',
+    loreNote:
+      'Turns unfavorable matchups through pure preparation, technological sensors, and high-IQ tactical support.',
+    sigil: 'holo',
+  },
+  {
+    id: 'soundwaste',
+    name: 'Soundwaste',
+    fullName: 'Soundwaste',
+    shortLabel: 'Soundwaste',
+    title: 'The 100,000 BPM Acoustic Mech',
+    category: 'guardian',
+    role: 'ranged',
+    roleNote:
+      'Aerial acoustic mech firing 100,000 BPM destructive sound waves from 16 independent speakers while immune to sound and recoil.',
+    maxHp: 195,
+    chargedEvery: 3,
+    ultMaxCharge: 100,
+    species: 'Humanoid Mech (Former Human)',
+    stats: { offense: 80, defense: 74, tactics: 64, hax: 58, mobility: 82 },
+    tier: 71,
+    tags: ['100,000 BPM', '16 Speakers', 'Sound Flight'],
+    kit: [
+      {
+        id: 'sw_passive',
+        slot: 'passive',
+        name: 'Sound, Recoil & Ear-Burst Immunity',
+        summary:
+          'Completely immune to destructive sound, acoustic recoil, and ear bursts with mechanical ear closure (+10 Ult charge per pulse).',
+        effectKind: 'defense',
+        powerRatio: 0.92,
+        triggerRequirement: 'Always Active',
+        ultGain: 10,
+      },
+      {
+        id: 'sw_speakers',
+        slot: 'attack',
+        name: 'Multi-Speaker Acoustic Pulse',
+        summary:
+          '16 distributed speakers fire destructive non-musical frequencies across cover (+26 Ult charge, +1 Charged stack).',
+        effectKind: 'damage',
+        powerRatio: 1.08,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 26,
+      },
+      {
+        id: 'sw_flight',
+        slot: 'charged',
+        name: 'Sound-Based Foot Propulsion Dive',
+        summary:
+          'After 3 basic attacks, rockets upward via downward foot sound-havoc before slamming multi-angle acoustic waves (+46 Ult charge).',
+        effectKind: 'control',
+        powerRatio: 1.22,
+        triggerRequirement: 'After 3 Basic Attacks',
+        ultGain: 46,
+      },
+      {
+        id: 'sw_ult',
+        slot: 'ultimate',
+        name: '100,000 BPM Resonance Surge',
+        summary:
+          'Requires 100 Ultimate charge. Drives all 16 speakers simultaneously to 100,000 BPM, rattling even armored costumes from within.',
+        effectKind: 'burst',
+        powerRatio: 1.4,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: 'Sixteen speakers locked to maximum frequency—100,000 BPM Resonance Surge!',
+      },
+    ],
+    abilities: [
+      '16 Distributed Speakers (100,000 BPM): Roughly 16 speakers across his mech body each independently emit destructive ultra-intense sound up to 100,000 BPM.',
+      'Sound, Recoil & Ear-Burst Immunity: Completely immune to sound, ear bursts, and acoustic recoil; can mechanically shut his ears.',
+      'Sound-Based Flight: Achieves aerial mobility by firing concentrated sound havoc downward from his feet.',
+    ],
+    weakness:
+      'Destructive non-musical sound waves struggle against cosmic reality warpers, indestructible guardians, or broad energy absorbers.',
+    loreNote:
+      'A villain to outsiders yet a hero to his kingdom; focuses purely on destructive acoustic force rather than melody.',
+    sigil: 'sonic',
+  },
+  {
+    id: 'syphron',
+    name: 'Syphron',
+    fullName: 'Syphron (Saint Vance / Specimen Z)',
+    shortLabel: 'Syphron',
+    title: 'The Biological Adapter',
+    category: 'powerhouse',
+    role: 'fighter',
+    roleNote:
+      'Attrition brawler trading biological hand-morphing blows while adapting to survive non-lethal threats and healing via Repair Suit & Regeneration.',
+    maxHp: 230,
+    chargedEvery: 2,
+    ultMaxCharge: 100,
+    species: 'Mutated Super-Soldier (WWI Survivor)',
+    stats: { offense: 78, defense: 96, tactics: 71, hax: 84, mobility: 74 },
+    tier: 84,
+    tags: ['Biological Adapt', 'Repair Suit', 'Hand Morphing'],
+    kit: [
+      {
+        id: 'sy_passive',
+        slot: 'passive',
+        name: 'Biological Adaptation',
+        summary:
+          'If he survives an attack category (physical, energy, blade, poison, acoustic), adapts to cut future damage by 65% and gains +14 Ult charge.',
+        effectKind: 'adapt',
+        powerRatio: 0.98,
+        triggerRequirement: 'Always Active (Survive First Hit)',
+        ultGain: 14,
+      },
+      {
+        id: 'sy_morph',
+        slot: 'attack',
+        name: 'Biological Hand Morphing',
+        summary:
+          'Reshapes his biological hands, arms, and limbs into razor close-combat blades (+28 Ult charge, +1 Charged stack).',
+        effectKind: 'damage',
+        powerRatio: 1.08,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 28,
+      },
+      {
+        id: 'sy_suit',
+        slot: 'charged',
+        name: 'Mechanical Repair Suit Activation',
+        summary:
+          'After 2 basic attacks, articulated back appendages mend wounds (+20% HP recovery) while counter-slashing (+44 Ult charge).',
+        effectKind: 'defense',
+        powerRatio: 1.14,
+        triggerRequirement: 'After 2 Basic Attacks',
+        ultGain: 44,
+      },
+      {
+        id: 'sy_ult',
+        slot: 'ultimate',
+        name: 'Biological Regeneration Surge',
+        summary:
+          'Requires 100 Ultimate charge. Triggers massive cellular regeneration (+28% HP), locks multi-threat adaptation, and delivers an adapted finisher.',
+        effectKind: 'adapt',
+        powerRatio: 1.36,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: "If it didn't kill him, he already adapted—Biological Regeneration Surge!",
+      },
+    ],
+    abilities: [
+      'Biological Adaptation: Survives and adapts to radiation, nuclear blasts, disease, poison, fire, extreme cold/heat, oxygen loss, ageing, and physical damage.',
+      'Biological Regeneration & Hand Morphing: Recovers from injury while reshaping his biological hands (alongside biological arms, legs, and feet) into combat weapons.',
+      'Mechanical Repair Suit: Iron-like mask, torso, and articulated back appendages containing integrated mechanisms built specifically to repair his body.',
+    ],
+    weakness:
+      'Adaptation is not instantaneous—his body must survive the initial hit before resistance builds, leaving him vulnerable to overwhelming one-shot finishers.',
+    loreNote:
+      'WWI survivor injected with a 1940 serum, defined by one rule: "If it doesn\'t kill him, he\'ll adapt."',
+    sigil: 'helix',
+  },
+  {
+    id: 'takame_eudoki',
+    name: 'Takame Eudoki',
+    fullName: 'Takame Eudoki',
+    shortLabel: 'Takame',
+    title: 'One Sword Style · Smoke Master',
+    category: 'tactical',
+    role: 'dealer',
+    roleNote:
+      'Lethal One Sword Style master dealing high burst slashes backed by indestructible smoke swords, flight, and concealment.',
+    maxHp: 185,
+    chargedEvery: 2,
+    ultMaxCharge: 100,
+    species: 'Human (Superhuman Physique, 32)',
+    stats: { offense: 85, defense: 78, tactics: 84, hax: 74, mobility: 86 },
+    tier: 80,
+    tags: ['One Sword Style', 'Indestructible Smoke', 'Smoke Flight'],
+    kit: [
+      {
+        id: 'tak_passive',
+        slot: 'passive',
+        name: 'Superhuman Physique & Smoke Capacity',
+        summary:
+          'Peak conditioning required by Maitre des Montagnes expands indestructible smoke volume (+12 Ult charge per turn).',
+        effectKind: 'defense',
+        powerRatio: 0.94,
+        triggerRequirement: 'Always Active',
+        ultGain: 12,
+      },
+      {
+        id: 'tak_smoke',
+        slot: 'attack',
+        name: 'One Sword Slash & Smoke Veil',
+        summary:
+          'Cloaks himself in indestructible smoke and darts in with a sharp single-blade cut (+28 Ult charge, +1 Charged stack).',
+        effectKind: 'stealth',
+        powerRatio: 1.08,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 28,
+      },
+      {
+        id: 'tak_swords',
+        slot: 'charged',
+        name: 'Ranged Smoke Swords & Flight',
+        summary:
+          'After 2 basic attacks, takes aerial flight on solidified smoke and launches flying smoke sword constructs (+44 Ult charge).',
+        effectKind: 'damage',
+        powerRatio: 1.22,
+        triggerRequirement: 'After 2 Basic Attacks',
+        ultGain: 44,
+      },
+      {
+        id: 'tak_ult',
+        slot: 'ultimate',
+        name: 'One Sword Style Decisive Slash',
+        summary:
+          'Requires 100 Ultimate charge. Engulfs the arena in Maitre des Montagnes smoke before delivering a decisive single-blade cleave.',
+        effectKind: 'burst',
+        powerRatio: 1.42,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: 'One blade. Indestructible smoke. Maitre des Montagnes—Final Slash!',
+      },
+    ],
+    abilities: [
+      'Indestructible Smoke Manipulation: Originating from the Maitre des Montagnes; indestructible smoke handles concealment, solidification, flight, sword holding, and ranged smoke sword constructs.',
+      'One Sword Style Mastery: Ranked among the greatest swordsmen alive, fighting primarily with a single physical blade augmented by smoke manipulation.',
+      'Superhuman Physique & Smoke Capacity: Peak physical conditioning allows him to accommodate and generate vastly greater smoke volume.',
+    ],
+    weakness:
+      'Smoke output is bounded by what his physical body can accommodate; X-ray scanners and 360-degree tracking can contest concealment.',
+    loreNote:
+      'Mastered the Maitre des Montagnes technique through genuine maturity, One Sword Style mastery, and superhuman physical capacity.',
+    sigil: 'blade',
+  },
+  {
+    id: 'titran',
+    name: 'Titran',
+    fullName: 'Titran',
+    shortLabel: 'Titran',
+    title: 'Ancient Celestial Guardian',
+    category: 'guardian',
+    role: 'tank',
+    roleNote:
+      '2,000-ft indestructible solid metal guardian immune to magnetic, energy, and telekinetic forces with Protective Force Fields and Banishment.',
+    maxHp: 450,
+    chargedEvery: 3,
+    ultMaxCharge: 100,
+    species: 'Artificial Robot (2,000 ft tall)',
+    stats: { offense: 86, defense: 99, tactics: 82, hax: 88, mobility: 58 },
+    tier: 92,
+    tags: ['Indestructible', 'Force Immunity', 'Banishment'],
+    kit: [
+      {
+        id: 'tit_passive',
+        slot: 'passive',
+        name: 'Absolute Indestructibility & Force Immunity',
+        summary:
+          'Impenetrable solid metal immune to magnetic, energy, and telekinetic forces; obeys only Alkefor (+16 Ult charge when shielding hits).',
+        effectKind: 'defense',
+        powerRatio: 1.05,
+        triggerRequirement: 'Always Active',
+        ultGain: 16,
+      },
+      {
+        id: 'tit_field',
+        slot: 'attack',
+        name: 'Protective Force Field',
+        summary:
+          'Raises a guardian barrier protecting the environment while moving with deliberate care to spare even ants (+26 Ult charge, +1 Charged stack).',
+        effectKind: 'defense',
+        powerRatio: 1.06,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 26,
+      },
+      {
+        id: 'tit_auth',
+        slot: 'charged',
+        name: 'Territorial Authority',
+        summary:
+          'After 3 basic attacks, invokes Anti-Manipulation sanctuary law to overwhelm intruders inside its perimeter (+45 Ult charge).',
+        effectKind: 'control',
+        powerRatio: 1.24,
+        triggerRequirement: 'After 3 Basic Attacks',
+        ultGain: 45,
+      },
+      {
+        id: 'tit_ult',
+        slot: 'ultimate',
+        name: 'Effortless Banishment',
+        summary:
+          'Requires 100 Ultimate charge. Effortlessly expels unwanted intruders out of the protected territory without drawn-out physical ruin.',
+        effectKind: 'banish',
+        powerRatio: 1.5,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: 'Sanctuary boundary enforced—intruder banished from Ouval de Lokbo Kronis.',
+      },
+    ],
+    abilities: [
+      'Absolute Indestructibility & Force Immunity: Impenetrable solid metal skin despite a rusty weathered exterior; immune to magnetic, energy, and telekinetic forces.',
+      'Protective Force Field, Territorial Authority & Banishment: Shields its surrounding area, governs entry/exit, and effortlessly banishes unwanted intruders.',
+      'Independent Consciousness & Absolute Loyalty: Extremely intelligent with independent senses and Anti-Manipulation, yet accepts orders exclusively from Alkefor.',
+    ],
+    weakness:
+      'Prioritizes protecting its surroundings over self-preservation, moves at steady guardian walking speed to spare even ants, and obeys only Alkefor.',
+    loreNote:
+      'Built in the future by Fachzent and operated continuously for ~2,000 years as Alkefor’s incorruptible Celestial Guardian.',
+    sigil: 'guardian',
+  },
+];
+
+export const UNPROFILED_ROSTER: UnprofiledCharacter[] = [
+  {
+    name: 'Ace',
+    status: 'Visual Dossier Only',
+    note: 'Portrait archived without written ability or lore profile.',
+  },
+  {
+    name: 'Arron',
+    status: 'Visual Dossier Only',
+    note: 'Portrait archived without written ability or lore profile.',
+  },
+  {
+    name: 'Blackburn',
+    status: 'Visual Dossier Only',
+    note: 'Portrait archived without written ability or lore profile.',
+  },
+  {
+    name: 'Bryan Ren',
+    status: 'Visual Dossier Only',
+    note: 'Portrait archived without written ability or lore profile.',
+  },
+  {
+    name: 'Cosmica',
+    status: 'Visual Dossier Only',
+    note: 'Portrait archived without written ability or lore profile.',
+  },
+  {
+    name: 'Crove',
+    status: 'Visual Dossier Only',
+    note: 'Portrait archived without written ability or lore profile.',
+  },
+  {
+    name: 'Crycpal',
+    status: 'Visual Dossier Only',
+    note: 'Portrait archived without written ability or lore profile.',
+  },
+  {
+    name: 'Fifiare',
+    status: 'Visual Dossier Only',
+    note: 'Portrait archived without written ability or lore profile.',
+  },
+  {
+    name: 'Lockborne',
+    status: 'Visual Dossier Only',
+    note: 'Portrait archived without written ability or lore profile.',
+  },
+  {
+    name: 'Starriel',
+    status: 'Visual Dossier Only',
+    note: 'Portrait archived without written ability or lore profile.',
+  },
+];

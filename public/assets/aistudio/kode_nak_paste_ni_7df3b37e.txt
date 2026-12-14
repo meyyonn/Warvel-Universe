@@ -1,0 +1,3051 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self' 'unsafe-inline' blob: https://cdn.tailwindcss.com/3.4.17 https://unpkg.com/lucide@1.43.0/dist/umd/ https://unpkg.com/leaflet@1.9.4/dist/ https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/ https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/ https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/ https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.32.0/ https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/ https://cdn.jsdelivr.net/npm/scrollama@3.2.0/build/ https://cdn.jsdelivr.net/npm/katex@0.18.2/dist/ https://cdn.jsdelivr.net/npm/mathjs@12.4.3/lib/browser/ https://cdn.jsdelivr.net/npm/three@0.160.0/build/ https://cdn.jsdelivr.net/npm/tone@14.9.17/build/ https://cdn.jsdelivr.net/npm/matter-js@0.19.0/build/ https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/ https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/ https://cdn.jsdelivr.net/npm/cytoscape@3.34.3/dist/ https://unpkg.com/roughjs@4.6.6/bundled/;style-src 'self' 'unsafe-inline' https://fonts.googleapis.com/css https://fonts.googleapis.com/css2 https://cdn.jsdelivr.net/npm/katex@0.18.2/dist/ https://unpkg.com/leaflet@1.9.4/dist/ https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/ https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.46.0/dist/ https://cdn.jsdelivr.net/npm/iconoir@7.12.1/css/;img-src 'self' blob: data: https://unpkg.com/leaflet@1.9.4/dist/images/ https://cdn.jsdelivr.net/npm/heroicons@2.2.0/ https://lh3.googleusercontent.com https://contribution.usercontent.google.com https://lh3.google.com/rd-notebooklm/ https://lh3-dz.googleusercontent.com/notebooklm-qual/ https://lh3-dz.sandbox.google.com/rd-notebooklm-qual/ https://lh3-dy.googleusercontent.com/notebooklm/ https://lh3-dy.sandbox.google.com/rd-notebooklm/;font-src 'self' data: https://fonts.gstatic.com/s/ https://fonts.gstatic.com/l/ https://cdn.jsdelivr.net/npm/katex@0.18.2/dist/fonts/ https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/ https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.46.0/dist/fonts/ https://www.gstatic.com/external_hosted/katex/dist/fonts/;connect-src 'self' https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/ https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/ https://cdn.jsdelivr.net/npm/plotly.js@2.32.0/dist/topojson/;frame-src 'none';media-src 'self' blob: data:;object-src 'none';base-uri 'none';form-action 'none';worker-src 'self' blob:">
+  <script>document.addEventListener('securitypolicyviolation',function(e){try{var u=e.blockedURI||'',s=e.sourceFile||'';if(!/^https?:/i.test(u)||/^(chrome|moz|safari|safari-web)-extension(:|$)/i.test(s)){return;}window.parent.postMessage({version:'1.0',action:'ResourceBlocked',payload:{uri:u,directive:e.effectiveDirective||''}},'*');}catch(_){}});</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="tool">
+  <meta name="design-style" content="neon_noir">
+  <title>Warvel Universe — Battle Match Simulator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@100;200;300;400;500;600;700;800&amp;family=Inter:wght@100;200;300;400;500;600;700;800;900&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* Page and surfaces: hierarchy by lightness, darkest at the base */
+      --background: #0a0a12;
+      --surface-container-low: #111118;
+      --surface-container: #141422;
+      --surface-container-high: #1e1e30;
+
+      /* Text */
+      --on-surface: #e8e0f0;
+      --on-surface-variant: #a098b0;
+
+      /* Lines */
+      --outline: #5a5068;
+      --outline-variant: #302840;
+
+      /* Neon accents */
+      --primary: #ff2d78;
+      --on-primary: #1a0010;
+      --primary-container: #b3004e;
+      --on-primary-container: #ffe0ec;
+      --secondary: #00ffcc;
+      --on-secondary: #001a14;
+      --tertiary: #ffe04a;
+      --on-tertiary: #1a1500;
+      --error: #ff4444;
+      --on-error: #1a0000;
+
+      /* Data series, in order of use */
+      --data-1: #ff2d78;
+      --data-2: #00ffcc;
+      --data-3: #ffe04a;
+      --data-4: #b388ff;
+      --data-context: #6e6680;
+
+      /* Fonts */
+      --font-headline: 'Sora', sans-serif;
+      --font-body: 'Inter', sans-serif;
+      --font-label: 'Space Mono', monospace;
+
+      /* Shape: barely softened, like machined panels */
+      --rounded: 0.125rem;
+      --rounded-lg: 0.25rem;
+      --rounded-full: 0.75rem;
+
+      /* Style effects */
+      --glow-text: 0 0 8px currentColor;
+      --glow-primary: 0 0 16px color-mix(in srgb, var(--primary) 40%, transparent);
+      --glow-secondary: 0 0 16px color-mix(in srgb, var(--secondary) 35%, transparent);
+      --glow-tertiary: 0 0 14px color-mix(in srgb, var(--tertiary) 35%, transparent);
+      --neon-border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+      --neon-border-lit: 1px solid color-mix(in srgb, var(--primary) 55%, transparent);
+      --neon-border-cyan: 1px solid color-mix(in srgb, var(--secondary) 30%, transparent);
+      --neon-border-cyan-lit: 1px solid color-mix(in srgb, var(--secondary) 55%, transparent);
+      --neon-border-yellow: 1px solid color-mix(in srgb, var(--tertiary) 45%, transparent);
+      --neon-inset: inset 0 0 12px color-mix(in srgb, var(--primary) 10%, transparent);
+      --neon-inset-cyan: inset 0 0 12px color-mix(in srgb, var(--secondary) 10%, transparent);
+      --glow-line: drop-shadow(0 0 4px currentColor);
+      --scanlines: repeating-linear-gradient(to bottom, transparent 0 3px, color-mix(in srgb, var(--on-surface) 3%, transparent) 3px 4px);
+      --primary-tint: color-mix(in srgb, var(--primary) 14%, transparent);
+      --secondary-tint: color-mix(in srgb, var(--secondary) 14%, transparent);
+      --tertiary-tint: color-mix(in srgb, var(--tertiary) 14%, transparent);
+      --error-tint: color-mix(in srgb, var(--error) 14%, transparent);
+
+      /* Shared foundation tokens */
+      --positive: #00ffcc;
+      --warning: #ffe04a;
+      --focus: #ff2d78;
+
+      /* Type scale (Focused Tool) */
+      --display-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.35rem);
+      --headline-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset -- required on every artifact */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { overflow-x: clip; margin: 0; padding: 0; }
+    header { position: static !important; }
+
+    body {
+      background-color: var(--background);
+      background-image: var(--scanlines);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-xl);
+      padding: var(--space-lg);
+      max-width: 1260px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Typography */
+    h1, h2, h3, h4 {
+      font-family: var(--font-headline);
+      margin: 0;
+      color: var(--on-surface);
+    }
+
+    h1 {
+      font-size: var(--display-size);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.08;
+    }
+
+    h2 {
+      font-size: var(--headline-size);
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.18;
+    }
+
+    h3 {
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      line-height: 1.25;
+    }
+
+    p {
+      margin: 0;
+      color: var(--on-surface);
+      max-width: 66ch;
+    }
+
+    .kicker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--secondary);
+      text-shadow: var(--glow-text);
+      display: inline-block;
+    }
+
+    .mono-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+    }
+
+    .neon-text {
+      color: var(--primary);
+      text-shadow: var(--glow-text);
+    }
+
+    .cyan-text {
+      color: var(--secondary);
+      text-shadow: var(--glow-text);
+    }
+
+    .yellow-text {
+      color: var(--tertiary);
+    }
+
+    /* Defining treatment 1: Neon-edged panel */
+    .neon-panel {
+      background: var(--surface-container);
+      border: var(--neon-border);
+      box-shadow: var(--neon-inset);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+
+    .neon-panel.is-cyan {
+      border: var(--neon-border-cyan);
+      box-shadow: var(--neon-inset-cyan);
+    }
+
+    .neon-panel.is-neutral {
+      border: 1px solid var(--outline-variant);
+      box-shadow: none;
+    }
+
+    /* Hero / Header */
+    .hero-header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-lg);
+      align-items: end;
+      padding-bottom: var(--space-lg);
+      border-bottom: 1px solid var(--outline-variant);
+    }
+
+    .hero-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .hero-lede {
+      color: var(--on-surface-variant);
+      font-size: var(--body-size);
+    }
+
+    .hero-telemetry {
+      display: flex;
+      gap: var(--space-md);
+      flex-wrap: wrap;
+    }
+
+    .stat-tile {
+      background: var(--surface-container);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-sm) var(--space-md);
+      min-width: 132px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .stat-tile-value {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: var(--headline-size);
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Buttons (Treatment 3: Lights on interaction) */
+    button {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      background: var(--surface-container);
+      color: var(--on-surface);
+      border: 1px solid var(--outline);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      transition: box-shadow var(--dur-short) var(--ease-out),
+                  border-color var(--dur-short) var(--ease-out),
+                  background-color var(--dur-short) var(--ease-out),
+                  color var(--dur-short) var(--ease-out),
+                  transform var(--dur-micro) var(--ease-out);
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--on-surface);
+      background: var(--surface-container-high);
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-neon {
+      background: var(--surface-container);
+      color: var(--primary);
+      border: var(--neon-border-lit);
+      padding: var(--space-sm) var(--space-lg);
+    }
+
+    .btn-neon:hover:not(:disabled) {
+      border-color: var(--primary);
+      box-shadow: var(--glow-primary);
+      text-shadow: var(--glow-text);
+      background: var(--surface-container-high);
+    }
+
+    .btn-cyan {
+      background: var(--surface-container);
+      color: var(--secondary);
+      border: var(--neon-border-cyan-lit);
+    }
+
+    .btn-cyan:hover:not(:disabled) {
+      border-color: var(--secondary);
+      box-shadow: var(--glow-secondary);
+      text-shadow: var(--glow-text);
+      background: var(--surface-container-high);
+    }
+
+    .btn-subtle {
+      background: var(--surface-container-low);
+      color: var(--on-surface-variant);
+      border: 1px solid var(--outline-variant);
+    }
+
+    .btn-subtle:hover:not(:disabled) {
+      color: var(--on-surface);
+      border-color: var(--outline);
+    }
+
+    .btn-subtle[aria-pressed="true"] {
+      color: var(--tertiary);
+      border-color: var(--tertiary);
+      background: var(--tertiary-tint);
+    }
+
+    .btn-danger {
+      color: var(--error);
+      border-color: color-mix(in srgb, var(--error) 45%, transparent);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      border-color: var(--error);
+      background: var(--error-tint);
+    }
+
+    /* Inputs & Selects */
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+    }
+
+    select, input[type="text"] {
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      color: var(--on-surface);
+      background-color: var(--surface-container-low);
+      border: none;
+      border-bottom: 1px solid var(--outline);
+      border-radius: var(--rounded);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-xl) var(--space-sm) var(--space-md);
+      width: 100%;
+      transition: border-color var(--dur-short) var(--ease-out),
+                  box-shadow var(--dur-short) var(--ease-out);
+    }
+
+    select {
+      appearance: none;
+      background-image: linear-gradient(45deg, transparent 50%, var(--on-surface-variant) 50%),
+                        linear-gradient(135deg, var(--on-surface-variant) 50%, transparent 50%);
+      background-position: calc(100% - 18px) 50%, calc(100% - 12px) 50%;
+      background-size: 6px 6px, 6px 6px;
+      background-repeat: no-repeat;
+    }
+
+    select:focus-visible, input[type="text"]:focus-visible {
+      border-bottom-color: var(--primary);
+      box-shadow: var(--glow-primary);
+    }
+
+    /* Section Header */
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--space-md);
+      flex-wrap: wrap;
+      margin-bottom: var(--space-md);
+    }
+
+    .section-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    /* Section 1: Spinning Wheels Stage */
+    .arena-controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      margin-bottom: var(--space-lg);
+      padding: var(--space-md);
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded-lg);
+    }
+
+    .primary-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .preset-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .preset-chip {
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-md);
+      font-size: var(--label-size);
+      background: var(--surface-container);
+      border: 1px solid var(--outline-variant);
+      color: var(--on-surface-variant);
+      text-transform: none;
+      letter-spacing: 0.02em;
+      font-family: var(--font-label);
+    }
+
+    .preset-chip:hover:not(:disabled) {
+      color: var(--secondary);
+      border-color: var(--secondary);
+      box-shadow: var(--glow-secondary);
+    }
+
+    .wheels-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: stretch;
+    }
+
+    .wheel-module {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+      container-type: inline-size;
+    }
+
+    .wheel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .corner-badge {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      border: 1px solid var(--primary);
+      color: var(--primary);
+      background: var(--primary-tint);
+    }
+
+    .corner-badge.is-cyan {
+      border-color: var(--secondary);
+      color: var(--secondary);
+      background: var(--secondary-tint);
+    }
+
+    .wheel-canvas-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-sm) 0;
+    }
+
+    .wheel-canvas {
+      width: 100%;
+      max-width: 340px;
+      aspect-ratio: 1 / 1;
+      height: auto;
+      display: block;
+    }
+
+    .wheel-selected-readout {
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-md);
+    }
+
+    .wheel-selected-name {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: var(--subhead-size);
+    }
+
+    .wheel-controls-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: var(--space-sm);
+      align-items: end;
+    }
+
+    .vs-divider-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-md);
+      padding: var(--space-md) var(--space-xs);
+    }
+
+    .vs-emblem {
+      font-family: var(--font-headline);
+      font-weight: 800;
+      font-size: var(--headline-size);
+      color: var(--tertiary);
+      border: var(--neon-border-yellow);
+      background: var(--tertiary-tint);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      letter-spacing: 0.06em;
+    }
+
+    .vs-rule {
+      width: 1px;
+      flex: 1;
+      min-height: 40px;
+      background: var(--outline-variant);
+    }
+
+    .status-banner {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      min-height: 1.5em;
+    }
+
+    /* Section 2: Dossiers & Matchup Matrix */
+    .dossier-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-lg);
+    }
+
+    .fighter-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+      container-type: inline-size;
+    }
+
+    .fighter-card-top {
+      display: flex;
+      gap: var(--space-md);
+      align-items: flex-start;
+    }
+
+    .sigil-box {
+      width: 68px;
+      height: 68px;
+      flex-shrink: 0;
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded-lg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-xs);
+    }
+
+    .fighter-meta {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .fighter-alias {
+      color: var(--on-surface-variant);
+      font-size: var(--body-size);
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+
+    .tag-chip {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px var(--space-sm);
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline-variant);
+      color: var(--on-surface-variant);
+    }
+
+    .tag-chip.is-pink {
+      border-color: color-mix(in srgb, var(--primary) 50%, transparent);
+      color: var(--primary);
+    }
+
+    .tag-chip.is-cyan {
+      border-color: color-mix(in srgb, var(--secondary) 50%, transparent);
+      color: var(--secondary);
+    }
+
+    .tag-chip.is-yellow {
+      border-color: color-mix(in srgb, var(--tertiary) 55%, transparent);
+      color: var(--tertiary);
+    }
+
+    .ability-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .ability-list li {
+      padding: var(--space-xs) var(--space-sm);
+      background: var(--surface-container-low);
+      border-left: 2px solid var(--outline);
+      border-radius: 0 var(--rounded) var(--rounded) 0;
+      font-size: var(--body-size);
+    }
+
+    .ability-list.is-pink li {
+      border-left-color: var(--primary);
+    }
+
+    .ability-list.is-cyan li {
+      border-left-color: var(--secondary);
+    }
+
+    .weakness-box {
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      font-size: var(--body-size);
+    }
+
+    /* Asymmetric Analytics & Counter Row (2:1 HUD grid) */
+    .dynamics-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      margin-top: var(--space-lg);
+    }
+
+    .chart-well {
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      min-height: 290px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .chart .series-key-a {
+      stroke: var(--data-1);
+      color: var(--data-1);
+      filter: var(--glow-line);
+    }
+
+    .chart .series-key-b {
+      stroke: var(--data-2);
+      color: var(--data-2);
+      filter: var(--glow-line);
+    }
+
+    .chart .series-context {
+      stroke: var(--data-context);
+    }
+
+    .lore-callout {
+      padding: var(--space-md);
+      background: var(--tertiary-tint);
+      border: var(--neon-border-yellow);
+      border-radius: var(--rounded);
+      margin-bottom: var(--space-md);
+    }
+
+    .counter-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .counter-item {
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+    }
+
+    .counter-title {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tertiary);
+      margin-bottom: var(--space-xs);
+    }
+
+    /* Section 3: Verdict & Fight Simulation */
+    .verdict-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: center;
+      margin-bottom: var(--space-lg);
+    }
+
+    .verdict-headline {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .verdict-winner-name {
+      font-family: var(--font-headline);
+      font-weight: 800;
+      font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+      line-height: 1.1;
+    }
+
+    .prob-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .prob-labels {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .prob-track {
+      height: 14px;
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .prob-fill-a {
+      background: var(--primary);
+      height: 100%;
+      transition: width var(--dur-long) var(--ease-out);
+    }
+
+    .prob-fill-b {
+      background: var(--secondary);
+      height: 100%;
+      transition: width var(--dur-long) var(--ease-out);
+    }
+
+    .sim-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .phase-timeline {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+
+    .phase-card {
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-left: 3px solid var(--outline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      transition: border-color var(--dur-short) var(--ease-out),
+                  background-color var(--dur-short) var(--ease-out),
+                  opacity var(--dur-short) var(--ease-out);
+    }
+
+    .phase-card.is-a {
+      border-left-color: var(--primary);
+    }
+
+    .phase-card.is-b {
+      border-left-color: var(--secondary);
+    }
+
+    .phase-card.is-even {
+      border-left-color: var(--tertiary);
+    }
+
+    .phase-card.is-hidden {
+      opacity: 0.35;
+    }
+
+    .phase-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-xs);
+    }
+
+    .phase-num {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+    }
+
+    /* Section 4: Telemetry & History */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .data-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--body-size);
+    }
+
+    th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+      text-align: left;
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container-high);
+      border-bottom: 1px solid var(--outline);
+    }
+
+    th.num, td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-family: var(--font-label);
+    }
+
+    td {
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: 1px solid var(--outline-variant);
+    }
+
+    tbody tr:nth-child(even) {
+      background: var(--surface-container-low);
+    }
+
+    tbody tr.is-highlighted {
+      background: var(--surface-container-high);
+      box-shadow: inset 3px 0 0 var(--primary);
+    }
+
+    .history-feed {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .history-entry {
+      width: 100%;
+      text-align: left;
+      justify-content: space-between;
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      text-transform: none;
+      letter-spacing: normal;
+      font-family: var(--font-body);
+      font-weight: 400;
+      padding: var(--space-sm) var(--space-md);
+    }
+
+    .history-entry:hover:not(:disabled) {
+      border-color: var(--secondary);
+      box-shadow: var(--glow-secondary);
+    }
+
+    .empty-state {
+      padding: var(--space-lg);
+      border: 1px dashed var(--outline);
+      border-radius: var(--rounded);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      align-items: flex-start;
+    }
+
+    /* Section 5: Complete Roster Archive */
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    .roster-card {
+      background: var(--surface-container);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      justify-content: space-between;
+    }
+
+    .roster-card-actions {
+      display: flex;
+      gap: var(--space-sm);
+      margin-top: var(--space-xs);
+    }
+
+    .roster-card-actions button {
+      flex: 1;
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-sm);
+    }
+
+    .unprofiled-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+    }
+
+    .unprofiled-card {
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .source-footer {
+      border-top: 1px solid var(--outline-variant);
+      padding-top: var(--space-lg);
+      color: var(--on-surface-variant);
+      font-size: var(--label-size);
+      font-family: var(--font-label);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+    }
+
+    /* Container queries */
+    @container (max-width: 390px) {
+      .wheel-controls-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .fighter-card-top {
+        flex-direction: column;
+      }
+    }
+
+    /* Responsive breakpoints */
+    @media (max-width: 960px) {
+      .wheels-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .vs-divider-col {
+        flex-direction: row;
+        padding: var(--space-xs) 0;
+      }
+      .vs-rule {
+        height: 1px;
+        min-height: 1px;
+        width: auto;
+      }
+      .dossier-grid,
+      .dynamics-grid,
+      .verdict-card,
+      .sim-layout,
+      .telemetry-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md);
+        gap: var(--space-lg);
+      }
+      .hero-header {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .wheel-controls-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+ </head>
+ <body>
+  <main class="page-grid">
+   <header class="hero-header">
+    <div class="hero-title-group">
+     <span class="kicker">Warvel Universe // Combat Simulation Terminal</span>
+     <h1>Warvel Battle Match Arena</h1>
+     <p class="hero-lede">Spin both roster wheels to draw two Warvel Universe combatants, inspect how their canon powers collide, and simulate a lore-grounded duel from opening read to decisive verdict.</p>
+    </div>
+    <div class="hero-telemetry">
+     <div class="stat-tile">
+      <span class="mono-label">Wheel Roster</span> <span class="stat-tile-value cyan-text" id="stat-active-roster">13</span> <span class="mono-label">Lore-Verified</span>
+     </div>
+     <div class="stat-tile">
+      <span class="mono-label">Total Catalog</span> <span class="stat-tile-value" id="stat-total-roster">23</span> <span class="mono-label">10 Visual Only</span>
+     </div>
+     <div class="stat-tile">
+      <span class="mono-label">Clashes Logged</span> <span class="stat-tile-value neon-text" id="stat-matches-logged">0</span> <span class="mono-label">Saved History</span>
+     </div>
+    </div>
+   </header>
+   <!-- SECTION 1: DUAL SPINNING WHEELS -->
+   <section aria-labelledby="heading-wheels">
+    <div class="section-head">
+     <div class="section-title-wrap">
+      <span class="kicker">01 // Matchup Generator</span>
+      <h2 id="heading-wheels">Dual Fate Wheels</h2>
+     </div>
+     <span class="status-banner" id="spin-status" aria-live="polite">Ready — spin both wheels or load a canon rivalry preset.</span>
+    </div>
+    <div class="arena-controls-bar">
+     <div class="primary-actions">
+      <button type="button" class="btn-neon" id="btn-spin-both" onclick="spinBothWheels()"> 
+       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M21 12a9 9 0 1 1-6.219-8.56" /><polyline points="21 3 21 9 15 9" />
+       </svg> Spin Both Wheels 
+      </button> <button type="button" class="btn-subtle" id="btn-mirror-toggle" aria-pressed="false" onclick="toggleMirrorMatch()"> Allow Mirror: Off </button> <button type="button" class="btn-subtle" id="btn-fast-toggle" aria-pressed="false" onclick="toggleFastMode()"> Instant Resolve: Off </button>
+     </div>
+     <div class="preset-strip" aria-label="Canon rivalry presets">
+      <span class="mono-label">Canon Clashes:</span> <button type="button" class="preset-chip" onclick="loadPreset('allen', 'satanstar')">Allen vs Satanstar</button> <button type="button" class="preset-chip" onclick="loadPreset('gingson', 'syphron')">Gingson vs Syphron</button> <button type="button" class="preset-chip" onclick="loadPreset('alkefor', 'titran')">Alkefor vs Titran</button> <button type="button" class="preset-chip" onclick="loadPreset('hazarillo', 'slivetireste')">Hazarillo vs Slivetireste</button> <button type="button" class="preset-chip" onclick="loadPreset('don_claire', 'takame_eudoki')">Don Claire vs Takame</button>
+     </div>
+    </div>
+    <div class="wheels-grid">
+     <!-- Wheel A (Hot Pink) -->
+     <div class="neon-panel wheel-module">
+      <div class="wheel-header">
+       <span class="corner-badge">Corner A // Challenger</span> <button type="button" class="btn-subtle" id="btn-lock-a" aria-pressed="false" onclick="toggleLock('A')">Lock Slot A</button>
+      </div>
+      <div class="wheel-canvas-wrap">
+       <canvas id="wheel-canvas-a" class="wheel-canvas" width="340" height="340" aria-label="Corner A character selection wheel"></canvas>
+      </div>
+      <div class="wheel-selected-readout">
+       <div>
+        <div class="mono-label">Selected Combatant</div>
+        <div class="wheel-selected-name neon-text" id="wheel-name-a">Allen</div>
+       </div>
+       <div class="mono-label" id="wheel-class-a">Alien Protector</div>
+      </div>
+      <div class="wheel-controls-row">
+       <div class="field-group">
+        <label class="field-label" for="select-a">Manual Override (Corner A)</label> <select id="select-a" onchange="manualSelect('A', this.value)"></select>
+       </div>
+       <button type="button" class="btn-neon" id="btn-spin-a" onclick="spinSingleWheel('A')">Spin A</button>
+      </div>
+     </div>
+     <!-- VS Divider -->
+     <div class="vs-divider-col" aria-hidden="true">
+      <div class="vs-rule"></div>
+      <div class="vs-emblem">VS</div>
+      <div class="vs-rule"></div>
+     </div>
+     <!-- Wheel B (Cyan) -->
+     <div class="neon-panel is-cyan wheel-module">
+      <div class="wheel-header">
+       <span class="corner-badge is-cyan">Corner B // Opponent</span> <button type="button" class="btn-subtle" id="btn-lock-b" aria-pressed="false" onclick="toggleLock('B')">Lock Slot B</button>
+      </div>
+      <div class="wheel-canvas-wrap">
+       <canvas id="wheel-canvas-b" class="wheel-canvas" width="340" height="340" aria-label="Corner B character selection wheel"></canvas>
+      </div>
+      <div class="wheel-selected-readout">
+       <div>
+        <div class="mono-label">Selected Combatant</div>
+        <div class="wheel-selected-name cyan-text" id="wheel-name-b">Satanstar</div>
+       </div>
+       <div class="mono-label" id="wheel-class-b">Ruler of Hell</div>
+      </div>
+      <div class="wheel-controls-row">
+       <div class="field-group">
+        <label class="field-label" for="select-b">Manual Override (Corner B)</label> <select id="select-b" onchange="manualSelect('B', this.value)"></select>
+       </div>
+       <button type="button" class="btn-cyan" id="btn-spin-b" onclick="spinSingleWheel('B')">Spin B</button>
+      </div>
+     </div>
+    </div>
+   </section>
+   <!-- SECTION 2: COMBATANT DOSSIERS & MATCHUP DYNAMICS -->
+   <section aria-labelledby="heading-dossiers">
+    <div class="section-head">
+     <div class="section-title-wrap">
+      <span class="kicker">02 // Tactical Profiles</span>
+      <h2 id="heading-dossiers">Combatant Dossiers &amp; Ability Collisions</h2>
+     </div>
+    </div>
+    <div class="dossier-grid">
+     <article class="neon-panel fighter-card" id="dossier-a"></article>
+     <article class="neon-panel is-cyan fighter-card" id="dossier-b"></article>
+    </div>
+    <div class="dynamics-grid">
+     <div class="neon-panel is-neutral">
+      <div class="section-head">
+       <div class="section-title-wrap">
+        <span class="mono-label">Lit Data Profile // Lore Scaling</span>
+        <h3>Combat Parameter Comparison</h3>
+       </div>
+       <div class="tag-row">
+        <span class="tag-chip is-pink" id="chart-legend-a">Corner A</span> <span class="tag-chip is-cyan" id="chart-legend-b">Corner B</span>
+       </div>
+      </div>
+      <div class="chart-well">
+       <svg id="attribute-chart" class="chart" viewBox="0 0 540 260" width="100%" role="img" aria-label="Five-axis combat parameter comparison between Corner A and Corner B"></svg>
+      </div>
+     </div>
+     <div class="neon-panel is-neutral">
+      <div class="section-head">
+       <div class="section-title-wrap">
+        <span class="mono-label">Interaction Engine</span>
+        <h3>Matchup Dynamics</h3>
+       </div>
+      </div>
+      <div id="lore-connection-slot"></div>
+      <div class="counter-list" id="counter-interactions"></div>
+     </div>
+    </div>
+   </section>
+   <!-- SECTION 3: FIGHT SIMULATION & OUTCOME -->
+   <section aria-labelledby="heading-sim">
+    <div class="section-head">
+     <div class="section-title-wrap">
+      <span class="kicker">03 // Lore Battle Resolution</span>
+      <h2 id="heading-sim">Fight Simulation &amp; Verdict</h2>
+     </div>
+     <div class="primary-actions">
+      <button type="button" class="btn-neon" id="btn-resimulate" onclick="runFightSimulation(true)"> 
+       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <polygon points="5 3 19 12 5 21 5 3" />
+       </svg> Simulate Clash Again 
+      </button>
+     </div>
+    </div>
+    <div class="neon-panel verdict-card" id="verdict-card">
+     <div class="verdict-headline">
+      <span class="mono-label" id="verdict-tag">Lore Outcome</span>
+      <div class="verdict-winner-name" id="verdict-winner">Satanstar Prevails</div>
+      <p id="verdict-summary"></p>
+      <p class="mono-label" id="verdict-win-condition"></p>
+     </div>
+     <div class="prob-bar-wrap">
+      <div class="prob-labels">
+       <span class="neon-text" id="prob-label-a">Allen 38%</span> <span class="mono-label">Lore Win Odds</span> <span class="cyan-text" id="prob-label-b">Satanstar 62%</span>
+      </div>
+      <div class="prob-track" role="img" aria-label="Win probability split bar">
+       <div class="prob-fill-a" id="prob-fill-a" style="width: 38%;"></div>
+       <div class="prob-fill-b" id="prob-fill-b" style="width: 62%;"></div>
+      </div>
+      <div class="weakness-box" id="decisive-factor-box"></div>
+     </div>
+    </div>
+    <div class="sim-layout">
+     <div class="neon-panel is-neutral">
+      <div class="section-head">
+       <div class="section-title-wrap">
+        <span class="mono-label">4-Phase Combat Sequence</span>
+        <h3>Play-by-Play Simulation</h3>
+       </div>
+       <span class="mono-label" id="sim-phase-status">4 / 4 Phases</span>
+      </div>
+      <div class="phase-timeline" id="phase-timeline"></div>
+     </div>
+     <div class="neon-panel is-neutral">
+      <div class="section-head">
+       <div class="section-title-wrap">
+        <span class="mono-label">Momentum Shift</span>
+        <h3>Control Trajectory</h3>
+       </div>
+      </div>
+      <div class="chart-well">
+       <svg id="momentum-chart" class="chart" viewBox="0 0 420 260" width="100%" role="img" aria-label="Combat momentum across the four battle phases"></svg>
+      </div>
+     </div>
+    </div>
+   </section>
+   <!-- SECTION 4: PERSISTENT TELEMETRY & HISTORY -->
+   <section aria-labelledby="heading-history">
+    <div class="section-head">
+     <div class="section-title-wrap">
+      <span class="kicker">04 // Arena Telemetry</span>
+      <h2 id="heading-history">Leaderboard &amp; Match History</h2>
+     </div>
+     <div class="primary-actions">
+      <button type="button" class="btn-cyan" id="btn-export-log" onclick="exportMatchHistory()">Export CSV</button> <button type="button" class="btn-danger" id="btn-reset-history" onclick="resetMatchHistory(this)">Reset Log</button>
+     </div>
+    </div>
+    <div class="telemetry-grid">
+     <div class="neon-panel is-neutral">
+      <div class="section-head">
+       <h3>Combatant Standings</h3>
+       <span class="mono-label">Sorted by Wins</span>
+      </div>
+      <div id="leaderboard-container"></div>
+     </div>
+     <div class="neon-panel is-neutral">
+      <div class="section-head">
+       <h3>Recent Simulated Clashes</h3>
+       <span class="mono-label">Click to Reload</span>
+      </div>
+      <div id="history-container"></div>
+     </div>
+    </div>
+   </section>
+   <!-- SECTION 5: COMPLETE 23-CHARACTER WARVEL ROSTER -->
+   <section aria-labelledby="heading-roster">
+    <div class="section-head">
+     <div class="section-title-wrap">
+      <span class="kicker">05 // Universe Directory</span>
+      <h2 id="heading-roster">Complete Warvel Universe Roster (23 Characters)</h2>
+     </div>
+     <div class="filter-row" role="group" aria-label="Filter active combatants by category">
+      <button type="button" class="btn-subtle" data-filter="all" aria-pressed="true" onclick="filterRoster('all')">All (13)</button> <button type="button" class="btn-subtle" data-filter="cosmic" aria-pressed="false" onclick="filterRoster('cosmic')">Cosmic &amp; Anomaly</button> <button type="button" class="btn-subtle" data-filter="powerhouse" aria-pressed="false" onclick="filterRoster('powerhouse')">Energy &amp; Strength</button> <button type="button" class="btn-subtle" data-filter="tactical" aria-pressed="false" onclick="filterRoster('tactical')">Tactical &amp; Blade</button> <button type="button" class="btn-subtle" data-filter="guardian" aria-pressed="false" onclick="filterRoster('guardian')">Guardian &amp; Mech</button>
+     </div>
+    </div>
+    <div class="card-grid" id="roster-grid"></div>
+    <div class="neon-panel is-neutral" style="margin-top: var(--space-lg);">
+     <div class="section-head">
+      <div class="section-title-wrap">
+       <span class="mono-label">Unprofiled Dossier Index (10 Visual-Only Records)</span>
+       <h3>Characters Awaiting Lore Profiles</h3>
+      </div>
+     </div>
+     <p class="hero-lede" style="margin-bottom: var(--space-md);">These ten Warvel Universe characters appear in the visual roster archive without accompanying written power profiles. To keep every fight simulation strictly faithful to canon lore, they are cataloged here rather than assigned invented abilities on the wheels.</p>
+     <div class="unprofiled-grid" id="unprofiled-grid"></div>
+    </div>
+   </section>
+   <footer class="source-footer">
+    <span>Sources: Warvel Universe Character Profiles &amp; Visual Roster Archive (23 entries: 13 profiled combatants, 10 visual-only dossiers).</span> <span id="persistence-note">Arena state persists automatically when hosted with Notebook App API.</span>
+   </footer>
+  </main>
+  <script data-api-capabilities="CgoBGQQICg4CAwYH">(function(){'use strict';/*
+
+ Copyright The Closure Library Authors.
+ SPDX-License-Identifier: Apache-2.0
+*/
+var aa=this||self;function ba(a,b){a:{var c=["CLOSURE_FLAGS"];for(var d=aa,e=0;e<c.length;e++)if(d=d[c[e]],d==null){c=null;break a}c=d}a=c&&c[a];return a!=null?a:b}function ca(a){var b=typeof a;return b!="object"?b:a?Array.isArray(a)?"array":b:"null"}function da(a){return a};function ea(a){aa.setTimeout(()=>{throw a;},0)};var fa=ba(748402147,!0),ha=ba(1904398745,!1);var ia=/[-_.]/g,ja={"-":"+",_:"/",".":"="};function ka(a){return ja[a]||""}function la(a){a=ia.test(a)?a.replace(ia,ka):a;a=atob(a);var b=new Uint8Array(a.length);for(let c=0;c<a.length;c++)b[c]=a.charCodeAt(c);return b}var ma={};var oa=class{constructor(a,b){na(b);this.h=a;if(a!=null&&a.length===0)throw Error("ByteString should be constructed with non-empty values");}},pa;function na(a){if(a!==ma)throw Error("illegal external caller");};function qa(a,b){a.__closure__error__context__984382||(a.__closure__error__context__984382={});a.__closure__error__context__984382.severity=b};var ra=void 0;function sa(a){a=Error(a);qa(a,"warning");return a}function ta(a,b){if(a!=null){var c=ra??={};var d=c[a]||0;d>=b||(c[a]=d+1,a=Error(),qa(a,"incident"),ea(a))}};function ua(a,b=!1){return b&&Symbol.for&&a?Symbol.for(a):a!=null?Symbol(a):Symbol()}var va=ua(),wa=ua(),xa=ua(),ya=ua(),za=ua(),Aa=ua("m_m",!0);var u=ua("jas",!0),Ba,Ca=[];Ca[u]=7;Ba=Object.freeze(Ca);function Da(a){a[u]|=34;return a}function Ea(a){a[u]|=8192;return a}function Fa(a){a[u]|=32;return a}function Ga(a,b){2&b&&(a|=2);return a|1};var Ha={};function Ia(a){return a!=null&&a[Aa]===Ha}function B(a,b){return b===void 0?a.h!==Ja&&!!(2&(a.j[u]|0)):!!(2&b)&&a.h!==Ja}var Ja={};class Ka{constructor(a,b,c){this.h=a;this.i=b;this.l=c}next(){var a=this.h.next();a.done||(a.value=this.i.call(this.l,a.value));return a}[Symbol.iterator](){return this}}Object.freeze({});
+function La(a,b,c){var d=b&128?0:-1,e=a.length,f;if(f=!!e)f=a[e-1],f=f!=null&&typeof f==="object"&&f.constructor===Object;var g=e+(f?-1:0);for(b=b&128?1:0;b<g;b++)c(b-d,a[b]);if(f){a=a[e-1];for(let h in a)!isNaN(h)&&c(+h,a[h])}}var Ma={};function Na(a){a.oa=!0;return a};var Oa=Na(a=>typeof a==="number"),Pa=Na(a=>typeof a==="string");function Qa(a){if(Pa(a)){if(!/^\s*(?:-?[1-9]\d*|0)?\s*$/.test(a))throw Error(String(a));}else if(Oa(a)&&!Number.isSafeInteger(a))throw Error(String(a));return BigInt(a)}var Ta=Na(a=>a>=Ra&&a<=Sa),Ra=BigInt(Number.MIN_SAFE_INTEGER),Sa=BigInt(Number.MAX_SAFE_INTEGER);function Ua(a,b){var c=a<0;c&&(a=0-a);var d=a>>>0;a=(a-d)/4294967296>>>0;c?(c=d,d=~a,c?c=~c+1:d+=1,b=b.call(void 0,c>>>0,d>>>0)):b=b.call(void 0,d,a);return b}function Va(a,b){var c=b&2147483648;c&&(a=~a+1>>>0,b=~b>>>0,a==0&&(b=b+1>>>0));var d=b*4294967296+(a>>>0);a=Number.isSafeInteger(d)?d:Wa(a,b);return typeof a==="number"?c?-a:a:c?"-"+a:a}function Wa(a,b){b>>>=0;a>>>=0;var c;b<=2097151?c=""+(4294967296*b+a):c=""+(BigInt(b)<<BigInt(32)|BigInt(a));return c}
+function Xa(a,b){return b&2147483648?""+(BigInt(b|0)<<BigInt(32)|BigInt(a>>>0)):Wa(a,b)};var Ya=typeof BigInt==="function"?BigInt.asIntN:void 0,Za=Number.isSafeInteger,$a=Number.isFinite,ab=Math.trunc;function bb(a){if(a==null||typeof a==="number")return a;if(a==="NaN"||a==="Infinity"||a==="-Infinity")return Number(a)}var cb=/^-?([1-9][0-9]*|0)(\.[0-9]+)?$/;function db(a){switch(typeof a){case "bigint":return!0;case "number":return $a(a);case "string":return cb.test(a);default:return!1}}function eb(a){if(a!=null){if(!$a(a))throw sa("enum");a|=0}return a}
+function fb(a){return a==null?a:$a(a)?a|0:void 0}function gb(a){if(a!=null){if(typeof a!=="number")throw sa("int32");if(!$a(a))throw sa("int32");a|=0}return a}function hb(a){if(a==null)return a;if(typeof a==="string"&&a)a=+a;else if(typeof a!=="number")return;return $a(a)?a|0:void 0}function ib(a){a=ab(a);return Za(a)?String(a):Ua(a,Xa)}function jb(a){var b=ab(Number(a));if(Za(b))return Qa(b);b=a.indexOf(".");b!==-1&&(a=a.substring(0,b));return Qa(Ya(64,BigInt(a)))}
+function kb(a){var b=typeof a;if(a==null)return a;if(b==="bigint")return Qa(Ya(64,a));if(db(a))return b==="string"?jb(a):Qa(Za(a)?a:ib(a))}function lb(a){return a==null||typeof a==="string"?a:void 0}function mb(a,b,c,d){if(Ia(a))return a;if(!Array.isArray(a))return c?d&2?b[va]||(b[va]=nb(b)):new b:void 0;c=a[u]|0;d=c|d&32|d&2;d!==c&&(a[u]=d);return new b(a)}function nb(a){a=new a;Da(a.j);return a}function ob(a,b,c){if(b){if(typeof a!=="string")throw Error();}else a=lb(a)??(c?"":void 0);return a};function pb(a){return a};var qb={},rb=(()=>class extends Map{constructor(){super()}})();function sb(a){return a}function tb(a){if(a.D&2)throw Error("Cannot mutate an immutable Map");}
+var wb=class extends rb{constructor(a,b,c=sb,d=sb){super();this.D=a[u]|0;this.C=b;this.L=c;this.ca=this.C?ub:d;for(let e=0;e<a.length;e++){let f=a[e],g=c(f[0],!1,!0),h=f[1];b?h===void 0&&(h=null):h=d(f[1],!1,!0,void 0,void 0,this.D);super.set(g,h)}}X(a){return Ea(Array.from(super.entries(),a))}clear(){tb(this);super.clear()}delete(a){tb(this);return super.delete(this.L(a,!0,!1))}entries(){if(this.C){var a=super.keys();a=new Ka(a,vb,this)}else a=super.entries();return a}values(){if(this.C){var a=super.keys();
+a=new Ka(a,wb.prototype.get,this)}else a=super.values();return a}forEach(a,b){this.C?super.forEach((c,d,e)=>{a.call(b,e.get(d),d,e)}):super.forEach(a,b)}set(a,b){tb(this);a=this.L(a,!0,!1);return a==null?this:b==null?(super.delete(a),this):super.set(a,this.ca(b,!0,!0,this.C,!1,this.D))}has(a){return super.has(this.L(a,!1,!1))}get(a){a=this.L(a,!1,!1);var b=super.get(a);if(b!==void 0){var c=this.C;return c?(c=this.ca(b,!1,!0,c,this.fa,this.D),c!==b&&super.set(a,c),c):b}}[Symbol.iterator](){return this.entries()}};
+wb.prototype.toJSON=void 0;function ub(a,b,c,d,e,f){a=mb(a,d,c,f);e&&(a=xb(a));return a}function vb(a){return[a,this.get(a)]}var yb;function zb(){return yb||=new wb(Da([]),void 0,void 0,void 0,qb)};function Ab(a){var b=da(xa);return b?a[b]:void 0}function Bb(a,b){for(let c in a)!isNaN(c)&&b(a,+c,a[c])}function Cb(a){var b=new Db;Bb(a,(c,d,e)=>{b[d]=[...e]});b.h=a.h;return b}var Db=class{};function Eb(a,b){b<100||ta(ya,1)};function Fb(a,b,c,d){var e=d!==void 0;d=!!d;var f=da(xa),g;!e&&f&&(g=a[f])&&Bb(g,Eb);f=[];var h=a.length;g=4294967295;var l=!1,k=!!(b&64),m=k?b&128?0:-1:void 0;if(!(b&1)){var r=h&&a[h-1];r!=null&&typeof r==="object"&&r.constructor===Object?(h--,g=h):r=void 0;!k||b&128||e||(l=!0,g=(Gb??pb)(g-m,m,a,r,void 0)+m)}b=void 0;for(var p=0;p<h;p++){let n=a[p];if(n!=null&&(n=c(n,d))!=null)if(k&&p>=g){let t=p-m;(b??={})[t]=n}else f[p]=n}if(r)for(let n in r){h=r[n];if(h==null||(h=c(h,d))==null)continue;p=+n;let t;
+k&&!Number.isNaN(p)&&(t=p+m)<g?f[t]=h:(b??={})[n]=h}b&&(l?f.push(b):f[g]=b);e&&(c=da(xa))&&(a=Ab(a))&&a instanceof Db&&(f[c]=Cb(a));return f}function Hb(a){a[0]=Ib(a[0]);a[1]=Ib(a[1]);return a}
+function Ib(a){switch(typeof a){case "number":return Number.isFinite(a)?a:""+a;case "bigint":return Ta(a)?Number(a):""+a;case "boolean":return a?1:0;case "object":if(Array.isArray(a)){var b=a[u]|0;return a.length===0&&b&1?void 0:Fb(a,b,Ib)}if(Ia(a))return Jb(a);if(a instanceof oa){b=a.h;if(b==null)a="";else if(typeof b==="string")a=b;else{let c="",d=0,e=b.length-10240;for(;d<e;)c+=String.fromCharCode.apply(null,b.subarray(d,d+=10240));c+=String.fromCharCode.apply(null,d?b.subarray(d):b);b=btoa(c);
+a=a.h=b}return a}if(a instanceof wb)return a=a.size!==0?a.X(Hb):void 0,a;return}return a}var Gb;function Jb(a){a=a.j;return Fb(a,a[u]|0,Ib)};var Kb,Lb;function Mb(a){switch(typeof a){case "boolean":return Kb||=[0,void 0,!0];case "number":return a>0?void 0:a===0?Lb||=[0,void 0]:[-a,void 0];case "string":return[0,a];case "object":return a}}function Nb(a,b){return Ob(a,b[0],b[1])}
+function Ob(a,b,c,d=0){if(a==null){var e=32;c?(a=[c],e|=128):a=[];b&&(e=e&-16760833|(b&1023)<<14)}else{if(!Array.isArray(a))throw Error("narr");e=a[u]|0;if(fa&&1&e)throw Error("rfarr");2048&e&&!(2&e)&&Pb();if(e&256)throw Error("farr");if(e&64)return(e|d)!==e&&(a[u]=e|d),a;if(c&&(e|=128,c!==a[0]))throw Error("mid");a:{c=a;e|=64;var f=c.length;if(f){var g=f-1;let l=c[g];if(l!=null&&typeof l==="object"&&l.constructor===Object){b=e&128?0:-1;g-=b;if(g>=1024)throw Error("pvtlmt");for(var h in l)if(f=+h,
+f<g)c[f+b]=l[h],delete l[h];else break;e=e&-16760833|(g&1023)<<14;break a}}if(b){h=Math.max(b,f-(e&128?0:-1));if(h>1024)throw Error("spvt");e=e&-16760833|(h&1023)<<14}}}a[u]=e|64|d;return a}function Pb(){if(fa)throw Error("carr");ta(za,5)};function Qb(a,b){if(typeof a!=="object")return a;if(Array.isArray(a)){var c=a[u]|0;return a.length===0&&c&1?void 0:Rb(a,c,b)}if(Ia(a))return Sb(a);if(a instanceof wb){b=a.D;if(b&2)return a;if(!a.size)return;c=Da(a.X());if(a.C)for(a=0;a<c.length;a++){let d=c[a],e=d[1];e==null||typeof e!=="object"?e=void 0:Ia(e)?e=Sb(e):Array.isArray(e)?e=Rb(e,e[u]|0,!!(b&32)):e=void 0;d[1]=e}return c}if(a instanceof oa)return a}
+function Rb(a,b,c){if(b&2)return a;!c||4096&b||16&b?a=Tb(a,b,!1,c&&!(b&16)):(a[u]|=34,b&4&&Object.freeze(a));return a}function Ub(a,b,c){a=new a.constructor(b);c&&(a.h=Ja);a.l=Ja;return a}function Sb(a){var b=a.j,c=b[u]|0;return B(a,c)?a:Vb(a,b,c)?Ub(a,b):Tb(b,c)}function Tb(a,b,c,d){d??=!!(34&b);a=Fb(a,b,Qb,d);d=32;c&&(d|=2);b=b&16769217|d;a[u]=b;return a}function xb(a){var b=a.j,c=b[u]|0;if(B(a,c)){var d;Vb(a,b,c)?d=Ub(a,b,!0):d=new a.constructor(Tb(b,c,!1));a=d}return a}
+function Wb(a){if(a.h!==Ja)return!1;var b=a.j;b=Tb(b,b[u]|0);b[u]|=2048;a.j=b;a.h=void 0;a.l=void 0;return!0}function Xb(a){if(!Wb(a)&&B(a,a.j[u]|0))throw Error();}function Yb(a,b){b===void 0&&(b=a[u]|0);b&32&&!(b&4096)&&(a[u]=b|4096)}function Vb(a,b,c){return c&2?!0:c&32&&!(c&4096)?(b[u]=c|2,a.h=Ja,!0):!1};function I(a,b,c,d){a=J(a.j,b,c,d);if(a!==null)return a}function Zb(a,b,c){return J(a,b,void 0,c)}function J(a,b,c,d){if(b===-1)return null;var e=b+(c?0:-1),f=a.length-1;if(!(f<1+(c?0:-1))){if(e>=f){var g=a[f];if(g!=null&&typeof g==="object"&&g.constructor===Object){c=g[b];var h=!0}else if(e===f)c=g;else return}else c=a[e];if(d&&c!=null){d=d(c);if(d==null)return d;if(!Object.is(d,c))return h?g[b]=d:a[e]=d,d}return c}}function $b(a,b,c){Xb(a);a=a.j;L(a,a[u]|0,b,c)}
+function L(a,b,c,d,e){var f=c+(e?0:-1),g=a.length-1;if(g>=1+(e?0:-1)&&f>=g){let h=a[g];if(h!=null&&typeof h==="object"&&h.constructor===Object)return h[c]=d,b}if(f<=g)return a[f]=d,b;d!==void 0&&(g=(b??=a[u]|0)>>14&1023||536870912,c>=g?d!=null&&(a[g+(e?0:-1)]={[c]:d}):a[f]=d);return b}function ac(a){a=J(a.j,2);return Ia(a)||Array.isArray(a)}
+function bc(a,b,c,d,e,f,g,h){var l=b,k=cc(b);k&&f===2&&(a=[...a],l=0,b=dc(b,d),d=L(c,d,e,a),k=!1);k||(f===1||(f!==4?0:2&b||!(16&b)&&32&d)?(b|=!a.length||g&&!(4096&b)||32&d&&!(4096&b||16&b)?2:256,b!==l&&(a[u]=b),Object.freeze(a)):(h||(b|=16),b!==l&&(a[u]=b)));2&b||!(4096&b||16&b)||Yb(c,d);return a}function ec(a,b,c){a=J(a,b,c);return Array.isArray(a)?a:Ba}function cc(a){return!!(2&a)&&!!(4&a)||!!(256&a)}
+function fc(a){var b=hc;var c=a.j;var d=c[u]|0;var e=B(a,d);a:{!e&&Wb(a)&&(c=a.j,d=c[u]|0);var f=J(c,1);a=!1;if(f==null){if(e){c=zb();break a}f=[]}else if(f.constructor===wb)if(f.D&2&&!e)f=f.X();else{c=f;break a}else Array.isArray(f)?a=!!((f[u]|0)&2):f=[];if(e){if(!f.length){c=zb();break a}a||(a=!0,Da(f))}else if(a){a=!1;Ea(f);f=[...f];for(let g=0;g<f.length;g++){let h=f[g]=[...f[g]];Array.isArray(h[1])&&(h[1]=Da(h[1]))}f=Ea(f)}!a&&d&32&&Fa(f);f=new wb(f,b,ob,void 0);d=L(c,d,1,f);a||Yb(c,d);c=f}!e&&
+b&&(c.fa=!0);return c}function ic(a,b,c,d){Xb(a);var e=a.j;L(e,e[u]|0,b,(d==="0"?Number(c)===0:c===d)?void 0:c);return a}function jc(a,b,c,d){Xb(a);var e=a.j,f=e[u]|0;if(d==null){var g=kc(e);if(lc(g,e,f,c)===b)g.set(c,0);else return a}else{g=kc(e);let h=lc(g,e,f,c);h!==b&&(h&&(f=L(e,f,h)),g.set(c,b))}L(e,f,b,d);return a}function mc(a,b,c){return nc(a.j,b)===c?c:-1}function nc(a,b){return lc(kc(a),a,void 0,b)}function kc(a){return a[wa]??(a[wa]=new Map)}
+function lc(a,b,c,d){var e=a.get(d);if(e!=null)return e;e=0;for(let f=0;f<d.length;f++){let g=d[f];J(b,g)!=null&&(e!==0&&(c=L(b,c,e)),e=g)}a.set(d,e);return e}function oc(a,b,c){var d=a[u]|0,e=d&128?Ma:void 0,f=J(a,c,e);if(Ia(f)){if(!B(f))return Wb(f),f.j;var g=f.j}else Array.isArray(f)&&(g=f,d&2&&Da(g));if(g){let h=g[u]|0;h&2&&(g=Tb(g,h))}g=Nb(g,b);g!==f&&L(a,d,c,g,e);return g}
+function pc(a,b,c,d){var e=!1;d=Zb(a,d,f=>{var g=mb(f,c,!1,b);e=g!==f&&g!=null;return g});if(d!=null)return e&&!B(d)&&Yb(a,b),d}function qc(a){var b=rc;a=a.j;return pc(a,a[u]|0,b,2)||b[va]||(b[va]=nb(b))}function sc(a,b,c){var d=a.j,e=d[u]|0;b=pc(d,e,b,c);if(b==null)return b;e=d[u]|0;if(!B(a,e)){let f=xb(b);f!==b&&(Wb(a)&&(d=a.j,e=d[u]|0),b=f,e=L(d,e,c,b),Yb(d,e))}return b}
+function tc(a,b,c,d,e,f,g,h){f=f&&f!==4?f!==1&&(a?B(a,c):2&c)?1:f:4;g=!!g||f===3;var l=!!h&&!(a?B(a,c):2&c);(f===2||l)&&a&&Wb(a)&&(b=a.j,c=b[u]|0);a=ec(b,e);var k=a===Ba?7:a[u]|0,m=Ga(k,c);if(h=!(4&m)){var r=a,p=c;let n=!!(2&m);n&&(p|=2);let t=!n,v=!0,x=0,y=0;for(;x<r.length;x++){let w=mb(r[x],d,!1,p);if(w instanceof d){if(!n){let z=B(w);t&&=!z;v&&=z}r[y++]=w}}y<x&&(r.length=y);m|=4;m=v?m&-4097:m|4096;m=t?m|8:m&-9}m!==k&&(a[u]=m,2&m&&Object.freeze(a));if(l&&!(8&m||!a.length&&(f===1||(f!==4?0:2&m||
+!(16&m)&&32&c)))){cc(m)&&(a=[...a],m=dc(m,c),c=L(b,c,e,a));d=a;l=m;for(k=0;k<d.length;k++)r=d[k],m=xb(r),r!==m&&(d[k]=m);l|=8;m=l=d.length?l|4096:l&-4097;a[u]=m}return a=bc(a,m,b,c,e,f,h,g)}function uc(a,b,c){var d=a.j;return tc(a,d,d[u]|0,b,c,void 0,!1,!0)}function vc(a){a==null&&(a=void 0);return a}function wc(a,b,c){c=vc(c);$b(a,b,c);c&&!B(c)&&Yb(a.j);return a}function xc(a,b,c){var d=M;c=vc(c);jc(a,b,d,c);c&&!B(c)&&Yb(a.j);return a}function dc(a,b){return a=(2&b?a|2:a&-3)&-273}
+function yc(a,b,c,d,e,f){Xb(a);var g=a.j;a=tc(a,g,g[u]|0,c,b,2,!0);if(f){if(typeof e!=="number"||e<0||e>a.length)throw Error();}else d=d!=null?d:new c;e!=void 0?a.splice(e,f,d):a.push(d);e=c=a===Ba?7:a[u]|0;(d=B(d))?(c&=-9,a.length===1&&(c&=-4097)):c|=4096;c!==e&&(a[u]=c);d||Yb(g)};var zc=class{constructor(a,b,c){this.buffer=a;if(c&&!b)throw Error();this.h=b}};
+function Ac(a,b){if(typeof a==="string")return new zc(la(a),b);if(Array.isArray(a))return new zc(new Uint8Array(a),b);if(a.constructor===Uint8Array)return new zc(a,!1);if(a.constructor===ArrayBuffer)return a=new Uint8Array(a),new zc(a,!1);if(a.constructor===oa)return na(ma),b=a.h,b=b==null||b!=null&&b instanceof Uint8Array?b:typeof b==="string"?la(b):null,b=(b==null?b:a.h=b)||new Uint8Array(0),new zc(b,!0,a);if(a instanceof Uint8Array)return a=a.constructor===Uint8Array?a:new Uint8Array(a.buffer,
+a.byteOffset,a.byteLength),new zc(a,!1);throw Error();};function Bc(a,b){var c=a.l,d=a.h,e=c[d++],f=e&127;if(e&128&&(e=c[d++],f|=(e&127)<<7,e&128&&(e=c[d++],f|=(e&127)<<14,e&128&&(e=c[d++],f|=(e&127)<<21,e&128))))if(e=c[d++],f|=e<<28,b){if(e&240)throw Error();}else if(e&128&&c[d++]&128&&c[d++]&128&&c[d++]&128&&c[d++]&128&&c[d++]&128)throw Error();Cc(a,d);return f}function Cc(a,b){a.h=b;if(b>a.i)throw Error();}
+var Dc=class{constructor(a,b,c,d){this.l=null;this.v=!1;this.h=this.i=this.m=0;this.init(a,b,c,d)}init(a,b,c,{O:d=!1,Y:e=!1}={}){this.O=d;this.Y=e;a&&(a=Ac(a,this.Y),this.l=a.buffer,this.v=a.h,this.m=b||0,this.i=c!==void 0?this.m+c:this.l.length,this.h=this.m)}clear(){this.l=null;this.v=!1;this.h=this.i=this.m=0;this.O=!1}},Ec=[];var Fc=0;function Gc(a,b,c,d){if(Hc.length){let e=Hc.pop();Ic(e,d);e.h.init(a,b,c,d);return e}return new Jc(a,b,c,d)}function Ic(a,{Z:b=!1}={}){a.Z=b}function Kc(a){a.h.clear();a.l=-1;a.i=-1;Hc.length<100&&Hc.push(a)}function Lc(a){var b=a.h;if(b.h==b.i)return!1;a.m=a.h.h;var c=ha?Bc(a.h,!0)>>>0:Bc(a.h,!1)>>>0;b=c>>>3;c&=7;if(!(c>=0&&c<=5))throw Error();if(b<1)throw Error();a.l=b;a.i=c;return!0}
+function Mc(a){try{switch(a.i){case 0:if(a.i!=0)Mc(a);else a:{var b=a.h;let h=b.h;a=h+10;let l=b.l;for(;h<a;)if((l[h++]&128)===0){Cc(b,h);break a}throw Error();}break;case 1:var c=a.h;Cc(c,c.h+8);break;case 2:if(a.i!=2)Mc(a);else{var d=Bc(a.h,!1)>>>0,e=a.h;Cc(e,e.h+d)}break;case 5:var f=a.h;Cc(f,f.h+4);break;case 3:Nc();let g=a.l;try{do{if(!Lc(a))throw Error();if(a.i==4){if(a.l!=g)throw Error();break}Mc(a)}while(1)}catch(h){if(h instanceof RangeError)throw new SyntaxError;throw h;}finally{Fc>0&&Fc--}break;
+default:throw Error();}}catch(g){if(g instanceof RangeError)throw new SyntaxError;throw g;}}function Nc(){if(Fc>=100)throw new SyntaxError;Fc++}function Oc(a,b,c){var d=a.h.i,e=Bc(a.h,!1)>>>0;e=a.h.h+e;var f=e-d;f<=0&&(a.h.i=e,c(b,a,void 0,void 0,void 0),f=e-a.h.h);if(f)throw Error();a.h.h=e;a.h.i=d}var Jc=class{constructor(a,b,c,d){if(Ec.length){let e=Ec.pop();e.init(a,b,c,d);a=e}else a=new Dc(a,b,c,d);this.h=a;this.m=this.h.h;this.i=this.l=-1;Ic(this,d)}},Hc=[];function Pc(){var a=class{constructor(){throw Error();}};Object.setPrototypeOf(a,a.prototype);return a}var Qc=Pc(),Rc=Pc();function Sc(a){return JSON.stringify(Jb(a))}var N=class{constructor(a){this.j=Ob(a,void 0,void 0,2048)}toJSON(){return Jb(this)}};N.prototype[Aa]=Ha;N.prototype.toString=function(){return this.j.toString()};var Tc=class{constructor(a,b){this.h=a;a=da(Qc);this.i=!!a&&b===a||!1}},Uc=new Tc(function(a,b,c,d,e){if(a.i!==2)return!1;Oc(a,oc(b,d,c),e);return!0},Qc),Vc=new Tc(function(a,b,c,d,e){if(a.i!==2)return!1;Oc(a,oc(b,d,c),e);return!0},Qc),Wc=Symbol(),Xc=Symbol(),Yc=Symbol(),Zc,$c;
+function ad(a){var b=bd,c=cd,d=a[Wc];if(d)return d;d={};d.ea=a;d.S=Mb(a[0]);var e=a[1],f=1;e&&e.constructor===Object&&(d.extensions=e,e=a[++f],typeof e==="function"&&e.length>0&&(d.ka=!0,Zc??=e,$c??=a[f+1],e=a[f+=2]));for(var g={};e&&Array.isArray(e)&&e.length&&typeof e[0]==="number"&&e[0]>0;){for(var h=0;h<e.length;h++)g[e[h]]=e;e=a[++f]}for(h=1;e!==void 0;){typeof e==="number"&&(h+=e,e=a[++f]);let m;var l=void 0;e instanceof Tc?m=e:(m=Uc,f--);if(m?.i){e=a[++f];l=a;var k=f;typeof e==="function"&&
+(e=e(),l[k]=e);l=e}e=a[++f];k=h+1;typeof e==="number"&&e<0&&(k-=e,e=a[++f]);for(;h<k;h++){let r=g[h];l?c(d,h,m,l,r):b(d,h,m,r)}}return a[Wc]=d};function bd(a,b,c,d){var e=c.h;a[b]=d?(f,g,h)=>e(f,g,h,d):e}function cd(a,b,c,d,e){var f=c.h,g,h;a[b]=(l,k,m)=>f(l,k,m,h||=ad(d).S,g||=dd(d),e)}
+function dd(a){var b=a[Xc];if(b!=null)return b;var c=ad(a);b=c.ka?(d,e)=>Zc(d,e,c):(d,e)=>{a:{Nc();try{for(;Lc(e)&&e.i!=4;){let v=e.l,x=c[v];if(x==null){let y=c.extensions;if(y){let w=y[v];if(w){let z=ed(w);z!=null&&(x=c[v]=z)}}}if(x==null||!x(e,d,v)){var f=e;let y=f.m;Mc(f);if(f.Z)var g=void 0;else{let w=f.h.h-y;f.h.h=y;c:{var h=f.h;f=w;if(f==0){g=pa||=new oa(null,ma);break c}if(f<0)throw Error();let z=h.h;var l=z+f;if(l>h.i)throw Error();h.h=l;if(h.O&&h.v)var k=h.l.subarray(z,z+f);else{var m=h.l;
+l=z;f=z+f;k=l===f?new Uint8Array(0):m.slice(l,f)}f=k;g=f.length==0?pa||=new oa(null,ma):new oa(f,ma)}}f=void 0;l=d;var r=v,p=g;p&&((f=l[xa]??(l[xa]=new Db))[r]??(f[r]=[])).push(p)}}let t=Ab(d);t&&(t.h=c.ea[Yc]);var n=!0;break a}catch(t){if(t instanceof RangeError)throw new SyntaxError;throw t;}finally{Fc>0&&Fc--}n=void 0}return n};a[Xc]=b;a[Yc]=fd.bind(a);return b}
+function fd(a,b,c,d){var e=this[Wc],f=this[Xc],g=Nb(void 0,e.S),h=Ab(a);if(h){var l=!1,k=e.extensions;if(k){e=(m,r,p)=>{if(p.length!==0)if(k[r])for(let n of p){m=Gc(n);try{l=!0,f(g,m)}finally{Kc(m)}}else d?.(a,r,p)};if(b==null)Bb(h,e);else if(h!=null){let m=h[b];m&&e(h,b,m)}if(l){let m=a[u]|0;if(m&2&&m&2048&&!c?.qa)throw Error();let r=m&128?Ma:void 0,p=(n,t)=>{if(J(a,n,r)!=null)switch(c?.pa){case 1:return;default:throw Error();}t!=null&&(m=L(a,m,n,t,r));delete h[n]};b==null?La(g,g[u]|0,(n,t)=>{p(n,
+t)}):p(b,J(g,b,r))}}}}function ed(a){a=Array.isArray(a)?a[0]instanceof Tc?a:[Vc,a]:[a,void 0];var b=a[0].h;if(a=a[1]){let c=dd(a),d=ad(a).S;return(e,f,g)=>b(e,f,g,d,c)}return b};var gd;gd=new Tc(function(a,b,c){if(a.i!==0&&a.i!==2)return!1;var d=b[u]|0;if(d&2)throw Error();var e=d&128?Ma:void 0,f=ec(b,c,e),g=f===Ba?7:f[u]|0,h=Ga(g,d);if(2&h||cc(h)||16&h)h===g||cc(h)||(f[u]=h),f=[...f],g=0,h=dc(h,d),L(b,d,c,f,e);h&=-13;h!==g&&(f[u]=h);b=f;if(a.i==2)for(c=Bc(a.h,!1)>>>0,c=a.h.h+c;a.h.h<c;)b.push(Bc(a.h,!1));else b.push(Bc(a.h,!1));return!0},Rc);function hd(a){return b=>{if(b==null||b=="")b=new a;else{b=JSON.parse(b);if(!Array.isArray(b))throw Error("dnarr");b=new a(Fa(b))}return b}};function id(a){var b=new jd,c=fc(b);for(let d in a){let e=a[d];e!==void 0&&c.set(d,kd(e))}return b}function ld(a){var b={};fc(a).forEach(function(c,d){b[d]=md(c)});return b}var jd=class extends N{},nd=hd(jd);
+function kd(a){var b=new hc;switch(ca(a)){case "string":if(a!=null&&typeof a!=="string")throw Error();return jc(b,3,M,a);case "number":if(a!=null&&typeof a!=="number")throw Error(`Value of float/double field must be a number, found ${typeof a}: ${a}`);return jc(b,2,M,a);case "boolean":if(a!=null&&typeof a!=="boolean")throw Error(`Expected boolean but got ${ca(a)}: ${a}`);return jc(b,4,M,a);case "null":return jc(b,1,M,eb(0));case "array":let e=new od;for(let f=0;f<a.length;f++){var c=e,d=kd(a[f]);
+yc(c,1,hc,d)}return xc(b,6,e);case "object":return a=id(a),xc(b,5,a);default:throw Error("Unexpected struct type.");}}
+function md(a){switch(nc(a.j,M)){case 1:return null;case 2:var b=mc(a,M,2);return I(a,b,void 0,bb)??0;case 3:return b=mc(a,M,3),lb(I(a,b))??"";case 4:return b=mc(a,M,4),a=I(a,b),(a==null||typeof a==="boolean"?a:typeof a==="number"?!!a:void 0)??!1;case 5:return ld(sc(a,jd,mc(a,M,5)));case 6:b=sc(a,od,mc(a,M,6));a=[];b=uc(b,hc,1);for(let c=0;c<b.length;c++)a[c]=md(b[c]);return a;default:throw Error("Unexpected struct type");}}var hc=class extends N{},od=class extends N{},M=[1,2,3,4,5,6];var pd=class extends N{getAppState(){return sc(this,jd,1)}setAppState(a){return wc(this,1,a)}};function qd(a){var b=Number;var c=I(a,1,void 0,kb);var d=typeof c;c!=null&&(d==="bigint"?c=String(Ya(64,c)):db(c)?d==="string"?(d=ab(Number(c)),Za(d)?c=String(d):(d=c.indexOf("."),d!==-1&&(c=c.substring(0,d)),d=c.length,(c[0]==="-"?d<20||d===20&&c<="-9223372036854775808":d<19||d===19&&c<="9223372036854775807")||(c.length<16?c=Ua(Number(c),Xa):(c=BigInt(c),c=Xa.call(void 0,Number(c&BigInt(4294967295))>>>0,Number(c>>BigInt(32)&BigInt(4294967295))))))):(c=ab(c),c=Za(c)?c:Ua(c,Va)):c=void 0);b=b(c??"0");
+a=hb(I(a,2))??0;return new Date(b*1E3+a/1E6)}function rd(a,b){Number.isFinite(b)||(b=0);var c=Math.floor(b/1E3);if(c!=null)a:{if(!db(c))throw sa("int64");switch(typeof c){case "string":c=jb(c);break a;case "bigint":c=Qa(Ya(64,c));break a;default:c=Qa(Za(c)?c:ib(c))}}a=ic(a,1,c,"0");ic(a,2,gb((b%1E3+1E3)%1E3*1E6),0)}var rc=class extends N{};var sd=class extends N{i(){return fb(I(this,1))??0}};var td=class extends N{};function ud(a){return uc(a,td,4)}function vd(a){var b=new wd;Xb(b);var c=b.j,d=c[u]|0;if(a==null)L(c,d,4);else{var e=a===Ba?7:a[u]|0,f=e,g=cc(e),h=g||Object.isFrozen(a),l=!0,k=!0;for(let r=0;r<a.length;r++){var m=a[r];g||(m=B(m),l&&=!m,k&&=m)}g||(e=l?13:5,e=k?e&-4097:e|4096);h&&e===f||(a=[...a],f=0,e=dc(e,d));e!==f&&(a[u]=e);d=L(c,d,4,a);2&e||!(4096&e||16&e)||Yb(c,d)}return b}var wd=class extends N{setScheduledNotificationConfigs(a,b){yc(this,4,td,b,a,1);return this}},xd=hd(wd),yd=[1,2,3,6];function zd(a=window){a=a.__nlmTextSelectionReporter;return typeof a==="function"||a===!0}function Ad(a){return a?P(a,'input, textarea, [contenteditable=""], [contenteditable="true" i], [contenteditable="plaintext-only" i], :read-write')?!0:Bd(a):!1}
+function Cd(a){if(!a||Ad(a))return!0;try{if(Dd.call(a,'input, textarea, [contenteditable=""], [contenteditable="true" i], [contenteditable="plaintext-only" i], :read-write'))return!0}catch{return!0}a=[a];for(var b=0,c=0;a.length>0;){var d=a.pop();for(d=Ed(d);d;d=Q(d)){if(++c>2E4)return!0;if(R(d)!==Node.ELEMENT_NODE)continue;let e=d;if(Ed(e)){if(++b>1E3||Bd(e))return!0;a.push(e)}}}return!1}
+function Fd(a){var b=a.commonAncestorContainer,c=R(b)===Node.DOCUMENT_FRAGMENT_NODE,d=c?Gd(b):S(b);if(!d||Ad(d))return!0;var e=c?b:d;try{var f=c?Hd?Hd.call(b,'input, textarea, [contenteditable=""], [contenteditable="true" i], [contenteditable="plaintext-only" i], :read-write'):b.querySelectorAll('input, textarea, [contenteditable=""], [contenteditable="true" i], [contenteditable="plaintext-only" i], :read-write'):Id.call(d,'input, textarea, [contenteditable=""], [contenteditable="true" i], [contenteditable="plaintext-only" i], :read-write')}catch{return!0}for(let g of Array.from(f))try{if(a.intersectsNode(g))return!0}catch{return!0}b=
+[e];for(d=c=0;b.length>0;)for(e=b.pop(),e=Ed(e);e;e=Q(e)){if(++d>2E4)return!0;if(R(e)!==Node.ELEMENT_NODE)continue;f=e;if(!Ed(f))continue;let g;try{g=a.intersectsNode(f)}catch{return!0}if(g){if(++c>1E3||Bd(f))return!0;b.push(f)}}return!1}function Jd(a){return{top:a.top,left:a.left,right:a.right,bottom:a.bottom,width:a.width,height:a.height}}
+function S(a){if(!a)return null;var b=R(a);if(b!==Node.ELEMENT_NODE){if(b===Node.DOCUMENT_NODE)try{var c=Kd?Kd.call(a):a.documentElement}catch{a=a.documentElement,c=a instanceof Element?a:null}else c=T(a)??Gd(Ld(a));a=c}return a}function Md(a,b){return a.replace(/\s+/g," ").trim().slice(0,b)}
+var Nd=Element.prototype.getAttribute,Dd=Element.prototype.querySelector,Id=Element.prototype.querySelectorAll,Hd=typeof DocumentFragment!=="undefined"?DocumentFragment.prototype.querySelectorAll:void 0,Od=Element.prototype.closest,Pd=Element.prototype.getBoundingClientRect,Qd=Object.getOwnPropertyDescriptor(Element.prototype,"tagName")?.get,Rd=Object.getOwnPropertyDescriptor(Node.prototype,"firstChild")?.get,Sd=Object.getOwnPropertyDescriptor(Node.prototype,"lastChild")?.get,Td=Object.getOwnPropertyDescriptor(Node.prototype,
+"nextSibling")?.get,Ud=Object.getOwnPropertyDescriptor(Node.prototype,"previousSibling")?.get,Vd=Object.getOwnPropertyDescriptor(Node.prototype,"parentNode")?.get,Wd=Object.getOwnPropertyDescriptor(Node.prototype,"parentElement")?.get,Xd=Object.getOwnPropertyDescriptor(Node.prototype,"childNodes")?.get,Yd=Object.getOwnPropertyDescriptor(Node.prototype,"nodeType")?.get,Zd=Object.getOwnPropertyDescriptor(Node.prototype,"nodeValue")?.get,$d=Object.getOwnPropertyDescriptor(Node.prototype,"isConnected")?.get,
+ae=Node.prototype.contains,be=Document.prototype.getSelection,ce=Object.getOwnPropertyDescriptor(Document.prototype,"activeElement")?.get,Kd=Object.getOwnPropertyDescriptor(Document.prototype,"documentElement")?.get,de=EventTarget.prototype.addEventListener,ee=Object.getOwnPropertyDescriptor(HTMLElement.prototype,"isContentEditable")?.get,fe=Object.getOwnPropertyDescriptor(Node.prototype,"ownerDocument")?.get,ge=Object.getOwnPropertyDescriptor(Document.prototype,"defaultView")?.get,he=Object.getOwnPropertyDescriptor(Document.prototype,
+"designMode")?.get,ie=Element.prototype.checkVisibility,je=typeof ie==="function"?ie:void 0,ke=Object.getOwnPropertyDescriptor(Element.prototype,"shadowRoot")?.get,le=Object.getOwnPropertyDescriptor(Text.prototype,"assignedSlot")?.get,me=Object.getOwnPropertyDescriptor(Element.prototype,"assignedSlot")?.get,ne=typeof ShadowRoot!=="undefined"?Object.getOwnPropertyDescriptor(ShadowRoot.prototype,"host")?.get:void 0,oe=typeof ShadowRoot!=="undefined"?Object.getOwnPropertyDescriptor(ShadowRoot.prototype,
+"activeElement")?.get:void 0,pe=Document.prototype.createRange,qe=Range.prototype.selectNodeContents,re=Range.prototype.setStart,se=Range.prototype.setEnd,te=Range.prototype.getClientRects,ue=new Set("script style noscript template defs symbol clippath mask pattern marker desc metadata title canvas iframe object audio video noembed noframes select option optgroup progress meter".split(" "));function ve(a,b){if(!a)return"";try{return(Nd.call(a,b)??"").trim()}catch{return""}}
+function we(a){try{let b=fe?fe.call(a):a.ownerDocument;return b&&R(b)===Node.DOCUMENT_NODE?b:null}catch{return null}}function Bd(a){if(!a)return!1;var b=we(a);if(b)try{let c=he?he.call(b):b.designMode;if(typeof c==="string"&&c.toLowerCase()==="on")return!0}catch{}try{if(ee?ee.call(a)===!0:a.isContentEditable===!0)return!0}catch{}try{let c=xe(ye(a),a)?.getPropertyValue("-webkit-user-modify");return c==="read-write"||c==="read-write-plaintext-only"}catch{return!1}}
+function P(a,b){if(!a)return null;try{return Od.call(a,b)}catch{return null}}function Ed(a){if(!a)return null;try{return Rd?Rd.call(a):a.firstChild}catch{return null}}function Q(a){if(!a)return null;try{return Td?Td.call(a):a.nextSibling}catch{return null}}function T(a){if(!a)return null;try{return Wd?Wd.call(a):a.parentElement}catch{return null}}function ze(a){if(!a)return!1;try{return!($d?!$d.call(a):!a.isConnected)}catch{return!1}}
+function U(a){if(!a)return"";try{let b=Qd?Qd.call(a):a.tagName;return typeof b==="string"?b.toLowerCase():""}catch{return""}}function R(a){if(!a)return 0;try{return Yd?Yd.call(a):a.nodeType}catch{return typeof a.nodeType==="number"?a.nodeType:0}}function Ae(a){if(!a)return null;try{return Zd?Zd.call(a):a.nodeValue}catch{return typeof a.nodeValue==="string"?a.nodeValue:null}}function Ld(a){if(!a)return null;try{return Vd?Vd.call(a):a.parentNode}catch{return null}}
+function V(a){if(!a)return null;try{return Ud?Ud.call(a):a.previousSibling}catch{return null}}function Be(a){if(!a)return null;try{return Sd?Sd.call(a):a.lastChild}catch{return null}}function Ce(a,b){if(!a||b<0)return null;try{return(Xd?Xd.call(a):a.childNodes)?.[b]??null}catch{return null}}function De(a,b){if(!a||!b)return!1;try{return ae.call(a,b)}catch{return typeof a.contains==="function"?!!a.contains(b):!1}}
+function Ee(a){try{return be.call(a)}catch{return typeof a.getSelection==="function"?a.getSelection():null}}function Fe(a){var b=null;try{b=ce?ce.call(a):a.activeElement}catch{b=a.activeElement,b=b instanceof Element?b:null}for(a=0;b&&a++<1E3;){let c=Ge(b);if(!c)break;let d=null;try{d=oe?oe.call(c):c.activeElement}catch{d=null}if(!d||d===b)break;b=d}return b}function W(a,b,c,d){try{de.call(a,b,c,d)}catch{typeof a.addEventListener==="function"&&a.addEventListener(b,c,d)}}
+function ye(a){if(a=we(a))try{let b=ge?ge.call(a):a.defaultView;if(b&&typeof b.getComputedStyle==="function")return b}catch{}return typeof window?.getComputedStyle==="function"?window:null}function xe(a,b){if(!a||typeof a.getComputedStyle!=="function")return null;try{return a.getComputedStyle(b)}catch{return null}}function Ge(a){if(!a)return null;try{let b=ke?ke.call(a):a.shadowRoot;return b&&R(b)===Node.DOCUMENT_FRAGMENT_NODE?b:null}catch{return null}}
+function He(a){if(!a)return null;try{let b=R(a);if(b===Node.TEXT_NODE)return le?le.call(a):a.assignedSlot;if(b===Node.ELEMENT_NODE)return me?me.call(a):a.assignedSlot}catch{}return null}function Ie(a,b){return Ge(a)!==null&&!He(b)}function Gd(a){if(!a||R(a)!==Node.DOCUMENT_FRAGMENT_NODE)return null;try{let b=ne?ne.call(a):a.host;return b&&R(b)===Node.ELEMENT_NODE?b:null}catch{return null}}function Je(a){var b=He(a);return b?b:(b=T(a))?b:Gd(Ld(a))}
+function Ke(a){a=we(a);if(!a)return null;try{return pe.call(a)}catch{return null}}function Le(a,b){if(!b)return!0;try{qe.call(b,a);let c=te.call(b);for(a=0;a<c.length;a++)if(c[a].width>0&&c[a].height>0)return!0;return!1}catch{return!1}}function Me(a,b,c,d){if(!d)return!0;try{re.call(d,a,b);se.call(d,a,c);let e=te.call(d);for(b=0;b<e.length;b++)if(e[b].width>0&&e[b].height>0)return!0;return!1}catch{return Le(a,d)}}
+function Ne(a){a=/^([-+]?(?:\d+\.?\d*|\.\d+))(?:px)?$/i.exec(a.trim());if(!a)return null;a=Number(a[1]);return Number.isFinite(a)?a:null}function Oe(a){a=/^([-+]?(?:\d+\.?\d*|\.\d+))%$/.exec(a.trim());if(!a)return null;a=Number(a[1]);return Number.isFinite(a)?a:null}
+function X(a,b){a=a.trim();var c=/^calc\((.+)\)$/i.exec(a);if(c){c=c[1].trim();if(!c||c.includes("(")||c.includes(")"))return null;a=c.match(/[+-]?\s*(?:\d+\.?\d*|\.\d+)(?:%|px)?/gi);if(!a||a.join("").replace(/\s+/g,"")!==c.replace(/\s+/g,""))return null;c=0;for(var d of a){a=X(d.replace(/\s+/g,""),b);if(a===null)return null;c+=a}return c}d=Oe(a);return d!==null?d/100*b:Ne(a)}
+function Pe(a){var b=[],c="",d=0;for(let e=0;e<a.length;e++){let f=a[e];f==="("?(d++,c+=f):f===")"?(d=Math.max(0,d-1),c+=f):d===0&&/\s/.test(f)?c&&(b.push(c),c=""):c+=f}c&&b.push(c);return b}
+function Qe(a,b,c=!0){if(!b||!b.display||b.display==="contents")return!1;var d,e=()=>{if(d!==void 0)return d;try{d=Pd.call(a)}catch{d=null}return d},f=b.getPropertyValue("clip");if(f&&f!=="auto"){var g=/^rect\(\s*([^,\s]+)[,\s]+([^,\s]+)[,\s]+([^,\s]+)[,\s]+([^,\s]+)\s*\)$/i.exec(f.trim());if(g){f=Ne(g[1]);var h=Ne(g[2]),l=Ne(g[3]);g=Ne(g[4]);if(f!==null&&l!==null&&f>=l||g!==null&&h!==null&&g>=h)return!0}}if((f=b.clipPath)&&f!=="none")if(f=f.replace(/\b(?:margin|border|padding|content|fill|stroke|view)-box\b/gi,
+"").trim(),h=/^inset\((.+)\)$/i.exec(f)){if(f=Pe(h[1].split(/\bround\b/i)[0].trim()),f.length>=1&&f.length<=4){l=f[0];h=f[1]??l;var k=f[2]??l;f=f[3]??h;g=Oe(l);var m=Oe(h);let r=Oe(k),p=Oe(f);if(g!==null&&g>=100||m!==null&&m>=100||r!==null&&r>=100||p!==null&&p>=100||g!==null&&r!==null&&g+r>=100||p!==null&&m!==null&&p+m>=100)return!0;if(g=e())if(l=X(l,g.height),h=X(h,g.width),k=X(k,g.height),f=X(f,g.width),l!==null&&k!==null&&l+k>=g.height||f!==null&&h!==null&&f+h>=g.width)return!0}}else{if(/^circle\(\s*0(?:\.0+)?(?:px|%|em|rem)?(?:\s|\)|$)/i.test(f))return!0;
+if(h=/^ellipse\(\s*([^\s)]+)\s+([^\s)]+)/i.exec(f)){if(k=/^0(?:\.0+)?(?:px|%|em|rem)?$/i,k.test(h[1])||k.test(h[2]))return!0}else if(h=/^polygon\(([^)]+)\)$/i.exec(f)){g=h[1].trim().replace(/^(?:nonzero|evenodd)\s*,\s*/i,"").split(",").map(r=>r.trim()).filter(Boolean);if(g.length<3)return!0;if(h=e()){f=[];l=!0;for(k of g){m=k.split(/\s+/);if(m.length<2){l=!1;break}g=X(m[0],h.width);m=X(m[1],h.height);if(g===null||m===null){l=!1;break}f.push({x:g,y:m})}if(l&&f.length>=3){k=0;for(h=0;h<f.length;h++)l=
+f[(h+1)%f.length],k+=f[h].x*l.y-l.x*f[h].y;if(Math.abs(k)<=1E-6)return!0}}}else if(k=/^rect\((.+)\)$/i.exec(f)){if(k=Pe(k[1].split(/\bround\b/i)[0].trim()),k.length===4&&(l=(f=e())?f.height:0,g=f?f.width:0,m=(r,p,n)=>r.toLowerCase()==="auto"?n:X(r,p),f=m(k[0],l,0),h=m(k[1],g,g),l=m(k[2],l,l),k=m(k[3],g,0),f!==null&&l!==null&&f>=l||k!==null&&h!==null&&k>=h))return!0}else if(k=/^xywh\((.+)\)$/i.exec(f)){if(f=Pe(k[1].split(/\bround\b/i)[0].trim()),f.length===4&&(h=e(),k=X(f[2],h?h.width:0),f=X(f[3],
+h?h.height:0),k!==null&&k<=0||f!==null&&f<=0))return!0}else if(k=/^path\(\s*(?:(?:nonzero|evenodd)\s*,\s*)?(['"])(.*)\1\s*\)$/i.exec(f))if(k=k[2].trim(),!k||!/[lhvcsqta]/i.test(k))return!0}return!!(c&&b.display!=="inline"&&(c=U(a),c!=="html"&&c!=="body"&&(c=b.overflowX,k=b.overflowY,b=c==="hidden"||c==="clip"||c==="auto"||c==="scroll",c=k==="hidden"||k==="clip"||k==="auto"||k==="scroll",b||c))&&(e=e(),!e||b&&e.width<=0||c&&e.height<=0))}
+function Re(a,b,c=!0){if(Qe(a,b,c))return!1;if(b&&b.display!=="contents"&&typeof je==="function")try{return je.call(a,{opacityProperty:!0})}catch{return!1}return!0}function Se(a){return a?a.visibility==="hidden"||a.visibility==="collapse":!0}function Te(a){return a&&a.fontSize?Ne(a.fontSize)===0:!1}function Ue(a,b){a=He(a);return a!==null&&!Y(a,b,!0)}function Ve(a,b,c){return a==="br"||c&&a==="text"?!0:b&&b.display&&b.display!=="contents"?!b.display.startsWith("inline"):!1}
+function We(a,b){return!a||!a.display||a.display==="none"||a.opacity!==""&&Number(a.opacity)===0||a.getPropertyValue("content-visibility")==="hidden"?!0:b&&Se(a)}function Xe(a){if(U(a)!=="summary")return!1;var b=0;for(a=V(a);a;a=V(a))if(++b>1E3||R(a)===Node.ELEMENT_NODE&&U(a)==="summary")return!1;return!0}
+function Y(a,b,c=!0){if(!ze(a))return!1;var d=null,e=!1,f="none",g=0;for(let k=a;k&&g++<1E3;k=Je(k)){var h=U(k);if(ue.has(h)||Nd.call(k,"hidden")!==null||d!==null&&T(d)===k&&h==="details"&&Nd.call(k,"open")===null&&!Xe(d))return!1;d=xe(b,k);if(We(d,c&&k===a))return!1;h=d?.display==="contents";var l;if(l=!h)a:{if(!d){l=!1;break a}l=d.getPropertyValue("translate");let m=d.getPropertyValue("scale"),r=d.getPropertyValue("rotate"),p=d.getPropertyValue("backdrop-filter"),n=d.getPropertyValue("contain");
+l=!!(d.transform&&d.transform!=="none"||l&&l!=="none"||m&&m!=="none"||r&&r!=="none"||d.perspective&&d.perspective!=="none"||d.filter&&d.filter!=="none"||p&&p!=="none"||n&&/\b(?:paint|layout|strict|content)\b/.test(n)||d.willChange&&/\b(?:transform|perspective|filter|backdrop-filter|contain|translate|scale|rotate)\b/.test(d.willChange))}l=f==="none"?!0:f==="absolute"?!(h||!d||!d.position||d.position==="static")||l:l;if(Qe(k,d,l)||!e&&d&&!h&&(e=!0,!Re(k,d,l)))return!1;l&&d&&!h&&(f=d.position,f=f===
+"fixed"?"fixed":f==="absolute"?"absolute":"none");d=k}return g<=1E3}function Ye(a){for(var b=!1,c=!1,d=[];a;a=T(a))d.push(U(a));for(a=d.length-1;a>=0;a--){let e=d[a];e==="svg"?(b=!0,c=!1):b&&e==="foreignobject"?c=b=!1:b&&e==="text"&&(c=!0)}return{A:b,F:c}}
+function Ze(a,b,c,d,e){if(ue.has(b)||Nd.call(a,"hidden")!==null)return null;var f=xe(c,a);if(We(f,!1)||!Re(a,f)||He(a)&&!Y(a,c,!1))return null;c=Se(f);var g=Te(f);a=b==="details"&&Nd.call(a,"open")===null;var h=d;b==="svg"?(h=!0,e=!1):d&&b==="foreignobject"?e=h=!1:d&&b==="text"&&(e=!0);return{T:c,W:g,R:a,U:h,V:e,P:Ve(b,f,h)}}
+function $e(a){if(!a)return"";var b=ye(a);if(!Y(a,b,!1))return"";var c=xe(b,a);if(!c)return"";var d=[],e=Ke(a),f=0,g=0,h=0,l=(r,p,n,t,v)=>{if(!(f>=1E3||g>=2E4||h>=4E3)){g++;var x=R(r);if(x===Node.TEXT_NODE)f++,t||v||p&&!n||Ue(r,b)||!(t=Ae(r))||t.trim()&&!Le(r,e)||(d.push(t),h+=t.length);else if(x===Node.ELEMENT_NODE)if(f++,v=U(r),v==="br")d.length>0&&d.push(" ");else if(t=Ed(r)){var y=Ze(r,v,b,p,n);if(y){p=y.T;n=y.W;v=y.R;x=y.U;var w=y.V;(y=y.P)&&d.length>0&&d.push(" ");for(var z=!1;t&&f<1E3&&g<2E4&&
+h<4E3;t=Q(t))if(Ie(r,t))g++;else{if(v){if(z||R(t)!==Node.ELEMENT_NODE||U(t)!=="summary"){g++;continue}z=!0}l(t,x,w,p,n)}y&&d.length>0&&d.push(" ")}}}},{A:k,F:m}=Ye(a);l(a,k,m,Se(c),Te(c));return d.join("")}function af(a,b){return a&&U(a)==="details"&&Nd.call(a,"open")===null?R(b)!==Node.ELEMENT_NODE||!Xe(b):!1}
+function bf(a,b,c){var d=ye(a);if(!Y(a,d,!1))return"";var e=$e(a);e=Md(e,e.length);if(e.length<=1500&&e.includes(c))return e;e=Math.max(0,1500-c.length);if(e===0)return c.slice(0,1500);var f=e*2,g=Ke(a),h=p=>{var n=R(p)===Node.ELEMENT_NODE?p:T(p);if(!n||!Y(n,d))return!1;if(R(p)===Node.TEXT_NODE){if(Ie(n,p)||Ue(p,d)||Te(xe(d,n)))return!1;let x=Ae(p);if(x&&x.trim()&&!Le(p,g))return!1}var {A:t,F:v}=Ye(n);return!t||v},l=(p,n,t,v)=>{var x=(E,G,K,C,H)=>{if(!(v.B>=1E3||v.o>=2E4||v.u>=f)){v.o++;var q=R(E);
+if(q===Node.TEXT_NODE)v.B++,C||H||G&&!K||Ue(E,d)||!(C=Ae(E))||C.trim()&&!Le(E,g)||(t.push(C),v.u+=C.length);else if(q===Node.ELEMENT_NODE)if(v.B++,H=U(E),H==="br")t.push(" ");else if(C=n?Be(E):Ed(E)){var A=Ze(E,H,d,G,K);if(A){G=A.T;K=A.W;H=A.R;q=A.U;var D=A.V;(A=A.P)&&t.push(" ");for(var O=!1;C&&v.B<1E3&&v.o<2E4&&v.u<f;C=n?V(C):Q(C))if(Ie(E,C))v.o++;else{if(H)if(n){if(R(C)!==Node.ELEMENT_NODE||!Xe(C)){v.o++;continue}}else{if(O||R(C)!==Node.ELEMENT_NODE||U(C)!=="summary"){v.o++;continue}O=!0}x(C,q,
+D,G,K)}A&&t.push(" ")}}}},y=T(p),{A:w,F:z}=y?Ye(y):{A:!1,F:!1},F=y?xe(d,y):null;y=F?Se(F):!1;F=F?Te(F):!1;x(p,w,z,y,F)},k=(p,n,t)=>{if(!De(a,p))return"";var v=[],x={B:0,o:0,u:0},y=p;if(R(p)===Node.TEXT_NODE)h(p)&&(p=Ae(p)??"",p=t?p.slice(Math.max(0,n-f),n):p.slice(n,n+f))&&(v.push(p),x.u+=p.length);else if(R(p)===Node.ELEMENT_NODE&&Y(p,d,!1))for(n=t?Ce(p,n-1):Ce(p,n);n&&x.B<1E3&&x.o<2E4&&x.u<f;)af(p,n)||Ie(p,n)?x.o++:l(n,t,v,x),n=t?V(n):Q(n);for(;y&&y!==a&&x.B<1E3&&x.o<2E4&&x.u<f;){if(R(y)===Node.ELEMENT_NODE){p=
+y;n=xe(d,p);let {A:w}=Ye(p);Ve(U(p),n,w)&&v.push(" ")}if((p=T(y))&&Y(p,d,!1))for(n=t?V(y):Q(y);n&&x.B<1E3&&x.o<2E4&&x.u<f;)af(p,n)||Ie(p,n)?x.o++:l(n,t,v,x),n=t?V(n):Q(n);y=Ld(y)}return t?v.reverse().join(""):v.join("")},m=k(b.startContainer,b.startOffset,!0),r=k(b.endContainer,b.endOffset,!1);b=Math.floor(e/2);k=e-b;m=m.replace(/\s+/g," ").trimStart();r=r.replace(/\s+/g," ").trimEnd();m.length<b?k=e-m.length:r.length<k&&(b=e-r.length);return Md(`${b===0?"":m.length>b?m.slice(-b):m}${c}${r.slice(0,
+k)}`,1500)}
+function cf(a,b,c){var d=new Set,e=f=>{f&&Y(f,ye(f))&&(f=ve(f,"data-citation-id"))&&d.size<32&&d.add(f.slice(0,256))};e(P(b,"[data-citation-id]"));e(P(c,"[data-citation-id]"));c=a.commonAncestorContainer;b=[];if(R(c)===Node.DOCUMENT_FRAGMENT_NODE)try{b=Hd?Hd.call(c,"[data-citation-id]"):c.querySelectorAll("[data-citation-id]")}catch{b=[]}else if(c=S(c))if(c)try{b=Id.call(c,"[data-citation-id]")}catch{b=[]}else b=[];for(c=0;c<b.length&&d.size<32;c++){let f=b[c];try{a.intersectsNode(f)&&e(f)}catch{}}return Array.from(d)}
+function df(a){if(!a||Ad(a)||P(a,'a, button, input, textarea, select, summary, [role="button"], [contenteditable]:not([contenteditable="false" i])'))return null;a=P(a,'img:not([role="presentation"]):not([aria-hidden="true"]), svg[role="img"], [data-media-ref-id]');return Ad(a)||P(a,'a, button, input, textarea, select, summary, [role="button"], [contenteditable]:not([contenteditable="false" i])')?null:a}
+function ef(a){if(a.endOffset!==0)return{range:a,endElement:S(a.endContainer)};for(var b=g=>{var h=R(g);return h===8||h===3&&!(Ae(g)??"").trim()},c=g=>{g=V(g);for(var h=0;g&&h++<1E3;){if(!b(g))return!1;g=V(g)}return!g},d=a.endContainer,e=0,f=Ld(d);f&&e++<1E3&&f!==a.commonAncestorContainer&&c(d)&&!De(f,a.startContainer);)d=f,f=Ld(d);c=a.cloneRange();try{c.setEndBefore(d)}catch{return{range:a,endElement:S(a.startContainer)}}if(c.collapsed)return{range:a,endElement:S(a.startContainer)};d=V(d);!d&&c.endOffset>
+0&&(d=Ce(c.endContainer,c.endOffset-1));for(e=0;d&&b(d)&&e++<1E3;)d=V(d);for(e=0;e++<1E3;){f=Be(d);if(!f)break;let g=0;for(;f&&b(f)&&g++<1E3;)f=V(f);if(!f)break;d=f}return{range:c,endElement:S(d??a.startContainer)}}
+function ff(a,b){var c=df(a);if(!c||!Y(c,ye(c)))return null;a=Pd.call(c);if(a.width<24||a.height<24)return null;var d="";for(var e=c;e&&!d;e=P(T(e),"[data-media-ref-id]"))d=ve(e,"data-media-ref-id");d=d||ve(c,"data-image-id")||ve(c,"id");e=U(c)==="img"?ve(c,"src"):"";if(e=e.trim())try{var f=new URL(e);var g=f.protocol!=="https:"&&f.protocol!=="http:"?"":`${f.origin}${f.pathname}`.slice(0,512)}catch{g=""}else g="";g=(d||g).trim().slice(0,512);d=(f=P(c,"figure"))?Dd.call(f,"figcaption"):null;d=Cd(d)?
+"":$e(d);d=Md(ve(c,"alt")||ve(c,"aria-label")||d,2E3);c=f??P(c,"p, li, td, th, blockquote, h1, h2, h3, h4, h5, h6, pre, figcaption, figure, dd, dt, label, button")??c;c=Cd(c)?"":Md($e(c),1500);return{text:(d||g||Md(b??"",5E3)||"Selected figure").slice(0,5E3),modality:"IMAGE",surroundingText:c,rect:Jd(a),endRect:Jd(a),...(g?{mediaRefId:g}:{}),...(d?{altOrCaption:d}:{})}}
+function gf(a,b){for(var c=new Map,d=0;a&&a!==b;){if(++d>1E3)return null;let e=Ld(a);if(!e)return null;c.set(e,a);a=e}return a===b?c:null}
+function hf(a,b){if(a.collapsed||b<=0)return"";var c=a.commonAncestorContainer,d=R(c);if(d===Node.TEXT_NODE){var e=T(c);d=e??Gd(Ld(c));if(!d)return"";var f=ye(d);if(!Y(d,f,!0)||e!==null&&Ie(e,c)||Ue(c,f)||Te(xe(f,d)))return"";let {A:w,F:z}=Ye(d);if(w&&!z)return"";var g=Ae(c)??"";e=Math.max(0,Math.min(a.startOffset,g.length));f=Math.max(e,Math.min(a.endOffset,g.length));g=g.slice(e,f);return!g||g.trim()&&(d=Ke(d),!Me(c,e,f,d))?"":g.slice(0,b)}d=d===Node.DOCUMENT_FRAGMENT_NODE?Gd(c):S(c);if(!d)return"";
+var h=ye(d);if(!Y(d,h,!1))return"";var l=gf(a.startContainer,c),k=gf(a.endContainer,c);if(!l||!k)return"";var m=[],r=Ke(d),p=0,n=0,t=0,v=(w,z,F,E,G,K,C)=>{if(!(p>=1E3||n>=2E4||t>=b)){n++;var H=R(w);if(H===Node.TEXT_NODE){if(p++,!(K||C||E&&!G||Ue(w,h))&&(z=Ae(w))){var q=w===a.startContainer?Math.max(0,Math.min(a.startOffset,z.length)):0,A=w===a.endContainer?Math.max(q,Math.min(a.endOffset,z.length)):z.length;!(z=z.slice(q,A))||z.trim()&&!Me(w,q,A,r)||(m.push(z),t+=z.length)}}else{q=z?l.get(w)??null:
+null;A=F?k.get(w)??null:null;var D=w===a.startContainer?Ce(w,a.startOffset):z?q:Ed(w);z=w===a.endContainer?Ce(w,a.endOffset):null;F=w===a.endContainer?null:F?A:null;if(H===Node.DOCUMENT_NODE||H===Node.DOCUMENT_FRAGMENT_NODE){if(D&&D!==z)for(w=D;w&&w!==z&&p<1E3&&n<2E4&&t<b&&(v(w,w===q,w===A,E,G,K,C),w!==F);w=Q(w));}else if(H===Node.ELEMENT_NODE)if(p++,K=U(w),K==="br")m.length>0&&m.push(" ");else if(D&&D!==z){var O=Ze(w,K,h,E,G);if(O){E=O.T;G=O.W;K=O.R;C=O.U;H=O.V;for((O=O.P)&&m.length>0&&m.push(" ");D&&
+D!==z&&p<1E3&&n<2E4&&t<b&&(Ie(w,D)?n++:!K||R(D)===Node.ELEMENT_NODE&&Xe(D)?v(D,D===q,D===A,C,H,E,G):n++,D!==F);D=Q(D));O&&m.length>0&&m.push(" ")}}}}};e=xe(h,d);if(!e)return"";var {A:x,F:y}=Ye(d);v(c,!0,!0,x,y,Se(e),Te(e));return m.join("")}
+function jf(a=document){var b=Ee(a);if(!b||b.rangeCount===0||b.isCollapsed||Ad(Fe(a)))return null;var c=null;a=[];var d=0;for(var e=0;e<b.rangeCount;e++){var f=ef(b.getRangeAt(e));e===0&&(c=f);if(Ad(S(f.range.startContainer))||Ad(f.endElement)||Fd(f.range))return null;d<1E4&&(f=hf(f.range,1E4-d))&&(a.push(f),d+=f.length)}a=Md(a.join(" "),5E3);if(!a)return null;e=b.getRangeAt(0);b=S(e.startContainer);d=c.range;c=c.endElement;f=Array.from(e.getClientRects()).filter(h=>h.width>0&&h.height>0);e=e.getBoundingClientRect();
+if(!f.length&&(e.width===0||e.height===0))return null;f=f.length?f[f.length-1]:e;var g=P(c,"p, li, td, th, blockquote, h1, h2, h3, h4, h5, h6, pre, figcaption, figure, dd, dt, label, button")??c;g=Cd(g)?"":bf(g,d,a);c=cf(d,b,c);return{text:a,surroundingText:g,rect:Jd(e),endRect:Jd(f),...(c.length?{citationIds:c}:{})}}
+function kf(a,b=window,c){if(zd(b))return()=>{};var d=Md(c?.ha??"",5E3)||"Selected figure",e=b.document,f=new AbortController;c={capture:!0,signal:f.signal};var g={capture:!0,passive:!0,signal:f.signal},h=JSON.stringify({text:""}),l=h,k=0,m=!1,r=0,p=0,n=null,t=null,v=null,x=null,y=(q,A)=>q.startContainer===A.startContainer&&q.startOffset===A.startOffset&&q.endContainer===A.endContainer&&q.endOffset===A.endOffset,w=()=>{r&&(b.clearTimeout(r),r=0)},z=()=>{p&&(b.clearTimeout(p),p=0)},F=q=>{q!==l&&(l=
+q,a(q))},E=()=>{x=v=t=n=null;w();z();k&&(b.cancelAnimationFrame(k),k=0);l=h;a(h)},G=()=>{x=null;var q=jf(e);if(q){n=null;t=q;let A=Ee(e);v=A&&A.rangeCount>0?A.getRangeAt(0).cloneRange():null;F(JSON.stringify(q))}else{if(n){if(De(e,n)&&(q=ff(n,d))){t=q;v=null;F(JSON.stringify(q));return}n=null}v=t=null;F(h)}},K=()=>{if(n)if(De(e,n)&&Y(n,ye(n))){var q=Pd.call(n);t&&q.width>=24&&q.height>=24?(q=Jd(q),t={...t,rect:q,endRect:q},F(JSON.stringify(t))):G()}else t=n=null,F(h);else{q=Ee(e);if(t&&v&&q&&q.rangeCount>
+0&&!q.isCollapsed){var A=q.getRangeAt(0);if(y(A,v)&&(q=Array.from(A.getClientRects()).filter(D=>D.width>0&&D.height>0),A=A.getBoundingClientRect(),q.length>0||A.width>0&&A.height>0)){t={...t,rect:Jd(A),endRect:Jd(q.length>0?q[q.length-1]:A)};F(JSON.stringify(t));return}}G()}},C=()=>{w();r=b.setTimeout(()=>{r=0;G()},200)};W(e,"pointerdown",q=>{if(q.pointerType==="mouse"||q.pointerType==="pen")m=!1},c);W(e,"touchstart",()=>{m=!0;x=null;w();z()},g);W(e,"touchend",C,g);W(e,"touchcancel",C,g);W(e,"selectionchange",
+()=>{m&&C()},c);W(e,"mousedown",()=>{m||E()},c);W(e,"mouseup",()=>{m||(z(),p=b.setTimeout(()=>{p=0;G()},0))},c);W(e,"click",q=>{var A=Ee(e);A&&!A.isCollapsed?n=null:(q=S(q.target),(A=(q=df(q))?ff(q,d):null)&&q?(n=q,t=A,x=v=null,w(),z(),m=!1,F(JSON.stringify(A))):n&&(m=!1,E()))},c);W(e,"keyup",q=>{if(Ad(Fe(e)))(n||l!==h)&&E();else if(q.key==="Escape")q=(q=Ee(e))&&q.rangeCount===1&&!q.isCollapsed?q.getRangeAt(0).cloneRange():null,E(),x=q;else{if((q=Ee(e))&&q.rangeCount===1&&!q.isCollapsed){q=q.getRangeAt(0);
+if(x&&y(q,x))return;x=null;if(v&&y(q,v))return}else if(x=null,n&&(!q||q.rangeCount===0||q.isCollapsed)&&ze(n))return;G()}},c);W(e,"scroll",()=>{l===h||k||(k=b.requestAnimationFrame(()=>{k=0;K()}))},g);var H=()=>{f.abort();w();z();k&&(b.cancelAnimationFrame(k),k=0);b.__nlmTextSelectionReporter===H&&delete b.__nlmTextSelectionReporter};return b.__nlmTextSelectionReporter=H};function lf(a){a=a.j;var b=a[u]|0,c=ec(a,1),d=c===Ba?7:c[u]|0,e=Ga(d,b),f=!(4&e);if(f){let g=0,h=0;for(;g<c.length;g++){let l=fb(c[g]);l!=null&&(c[h++]=l)}h<g&&(c.length=h);e=(e|4)&-513;e&=-1025;e&=-4097}e!==d&&(c[u]=e,2&e&&Object.freeze(c));return c=bc(c,e,a,b,1,4,f,!1)}var mf=class extends N{};var nf=function(a,b){return(c,d)=>{a:{let f={Y:!0};d&&Object.assign(f,d);c=Gc(c,void 0,void 0,f);try{let g=new a,h=g.j;dd(b)(h,c);var e=g;break a}catch(g){if(g instanceof RangeError)throw new SyntaxError;throw g;}finally{Kc(c)}e=void 0}return e}}(mf,[0,gd]);/*
+
+
+ Copyright (c) 2015-2018 Google, Inc., Netflix, Inc., Microsoft Corp. and contributors
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+     http://www.apache.org/licenses/LICENSE-2.0
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+*/
+var of=class extends Error{constructor(a){super(a?`${a.length} errors occurred during unsubscription:
+${a.map((b,c)=>`${c+1}) ${b.toString()}`).join("\n  ")}`:"");this.h=a;Object.setPrototypeOf(this,new.target.prototype);this.name="UnsubscriptionError"}};function pf(a,b){a&&(b=a.indexOf(b),0<=b&&a.splice(b,1))};function Z(a){return typeof a==="function"};var qf=class{constructor(a){this.J=a;this.closed=!1;this.l=this.i=null}unsubscribe(){if(!this.closed){this.closed=!0;let c=this.i;if(Array.isArray(c))for(var a of c)a.remove(this);else c?.remove(this);a=this.J;if(Z(a))try{a()}catch(e){var b=e instanceof of?e.h:[e]}let d=this.l;if(d){this.l=null;for(let e of d)try{Z(e)?e():e.unsubscribe()}catch(f){b=b??[],f instanceof of?b=[...b,...f.h]:b.push(f)}}if(b)throw new of(b);}}add(a){if(a&&a!==this)if(this.closed)Z(a)?a():a.unsubscribe();else{if(a instanceof
+qf){if(a.closed||a.M(this))return;a.m(this)}(this.l=this.l??[]).push(a)}}M(a){var b=this.i;return b===a||Array.isArray(b)&&b.includes(a)}m(a){var b=this.i;this.i=Array.isArray(b)?(b.push(a),b):b?[b,a]:a}I(a){var b=this.i;b===a?this.i=null:Array.isArray(b)&&pf(b,a)}remove(a){var b=this.l;b&&pf(b,a);a instanceof qf&&a.I(this)}},rf=qf,sf=new qf;sf.closed=!0;rf.h=sf;function tf(a){return a instanceof qf||a&&"closed"in a&&Z(a.remove)&&Z(a.add)&&Z(a.unsubscribe)};function uf(a){setTimeout(()=>{throw a;})};var xf=class extends qf{static create(a,b,c){return new vf(a,b,c)}constructor(){super();this.h=!1;this.destination=new wf({next:void 0});tf()&&(void 0).add(this)}next(a){this.h||this.N(a)}error(a){this.h||(this.h=!0,this.H(a))}complete(){this.h||(this.h=!0,this.v())}unsubscribe(){this.closed||(this.h=!0,super.unsubscribe())}N(a){this.destination.next(a)}H(a){try{this.destination.error(a)}finally{this.unsubscribe()}}v(){try{this.destination.complete()}finally{this.unsubscribe()}}};
+class wf{constructor(a){this.h=a}next(a){var b=this.h;if(b.next)try{b.next(a)}catch(c){uf(c)}}error(a){var b=this.h;if(b.error)try{b.error(a)}catch(c){uf(c)}else uf(a)}complete(){var a=this.h;if(a.complete)try{a.complete()}catch(b){uf(b)}}}var vf=class extends xf{constructor(a,b,c){super();var d;Z(a)||!a?d={next:a??void 0,error:b??void 0,complete:c??void 0}:d=a;this.destination=new wf(d)}};var yf=typeof Symbol==="function"&&Symbol.observable||"@@observable";var zf=class{constructor(a){a&&(this.i=a)}subscribe(a,b,c){a=a&&a instanceof xf||a&&Z(a.next)&&Z(a.error)&&Z(a.complete)&&tf(a)?a:new vf(a,b,c);b=this.na;c=this.source;a.add(b?b.call(a,c):c?this.i(a):this.v(a));return a}v(a){try{return this.i(a)}catch(b){a.error(b)}}forEach(a,b){b=b??void 0??Promise;return new b((c,d)=>{var e=this.subscribe(f=>{try{a(f)}catch(g){d(g),e?.unsubscribe()}},d,c)})}i(a){return this.source?.subscribe(a)}[yf](){return this}};zf.create=a=>new zf(a);var Af=class extends Error{constructor(){super("object unsubscribed");Object.setPrototypeOf(this,new.target.prototype);this.name="ObjectUnsubscribedError"}};var Bf=class extends zf{constructor(){super();this.m=[];this.H=this.h=this.closed=!1;this.J=null}l(){if(this.closed)throw new Af;}next(a){this.l();if(!this.h){let b=this.m.slice();for(let c of b)c.next(a)}}error(a){this.l();if(!this.h){this.H=this.h=!0;this.J=a;let b=this.m;for(;b.length;)b.shift().error(a)}}complete(){this.l();if(!this.h){this.h=!0;let a=this.m;for(;a.length;)a.shift().complete()}}unsubscribe(){this.h=this.closed=!0;this.m=null}v(a){this.l();return super.v(a)}i(a){this.l();this.N(a);
+return this.I(a)}I(a){var b=this.h,c=this.m;return this.H||b?qf.h:(c.push(a),new qf(()=>pf(this.m,a)))}N(a){var b=this.J,c=this.h;this.H?a.error(b):c&&a.complete()}};Bf.create=(a,b)=>new Cf(a,b);var Cf=class extends Bf{constructor(a,b){super();this.destination=a;this.source=b}next(a){this.destination?.next?.(a)}error(a){this.destination?.error?.(a)}complete(){this.destination?.complete?.()}i(a){return this.source?.subscribe(a)??qf.h}};function Df(a){var b=a.M;a=a.buffer;b<Infinity&&b<a.length&&a.splice(0,a.length-b)}var Ef=class extends Bf{constructor(){super();this.M=1;this.buffer=[];this.M=1}next(a){var b=this.buffer;this.h||b.push(a);Df(this);super.next(a)}i(a){this.l();Df(this);var b=this.I(a),c=this.buffer.slice();for(let d=0;d<c.length&&!a.closed;d+=1)a.next(c[d]);this.N(a);return b}};function Ff(a,b,c,d){var e=setTimeout(()=>{d(Error(`callModel timed out after 60000ms for request ID: ${b}`));a.K.delete(b)},6E4);a.K.set(b,{ga:c,ma:e})}
+function Gf(a){window.addEventListener("message",b=>{if(b.source===window.parent){b=b.data;var c=b.action;b=b.payload;if(c==="ThemeChange"&&b&&(b==="light"||b==="dark"))a.ba.next(b);else if(c==="AppDataChange"&&b)a.da?.next(b);else if(c==="RenderingModeChange"&&b&&(b==="embedded"||b==="standalone"))a.aa.next(b);else if(c==="CallModelResponse"&&b){a:{try{let g=JSON.parse(b);if(!g||typeof g!=="object"){var d=null;break a}let h=g.requestId,l=g.text,k=g.isFinal;d=h&&typeof h==="string"&&l&&typeof l===
+"string"&&typeof k==="boolean"?{requestId:h,text:l,isFinal:k}:null;break a}catch(g){d=null;break a}d=void 0}var e=d;if(e){var f=a.K.get(e.requestId);f&&(f.ga(e.text,e.isFinal),e.isFinal&&(clearTimeout(f.ma),a.K.delete(e.requestId)))}else console.error("Failed to parse call model response: ",b)}else if(c==="EnableTextSelection"){d=Hf;a:{if(b)try{if((f=JSON.parse(b))&&typeof f==="object"){let g=f.fallbackFigureLabel;if(typeof g==="string"){e=g;break a}}}catch{}e=void 0}d(a,e)}}})}
+function If(a,b,c,d,e,f){return new Promise((g,h)=>{var l=setTimeout(()=>{window.removeEventListener("message",k);h(Error(e))},d),k=m=>{m.source===window.parent&&m.data.action===c&&(clearTimeout(l),window.removeEventListener("message",k),g(m.data.payload||null))};window.addEventListener("message",k);a.sendMessage(b,f)})}
+function Jf(a){var b=xd(a);a={};var c=sc(b,pd,mc(b,yd,3))?.getAppState();c&&(a.appState=ld(c));(b=ud(b))&&b.length>0&&(a.scheduledNotificationConfigs=b.map(d=>{var e={type:Kf(fb(I(d,3))??0)};hb(I(d,1))!=null&&(e.intervalMinutes=hb(I(d,1))??0);ac(d)&&(e.createTime=qd(qc(d)));return e}));return a}
+function Lf(a){return(a=ud(xd(a)))&&a.length!==0?{scheduledNotificationConfigs:a.map(b=>{var c={type:Kf(fb(I(b,3))??0)};hb(I(b,1))!=null&&(c.intervalMinutes=hb(I(b,1))??0);ac(b)&&(c.createTime=qd(qc(b)));c.schedulingStatus=Mf(sc(b,sd,4)?.i());return c})}:{scheduledNotificationConfigs:[]}}function Hf(a,b){zd(window)||(a.la?.(),a.la=kf(c=>{a.sendMessage("TextSelection",c)},window,b?{ha:b}:void 0))}
+class Nf{constructor(){this.G=Of();this.API_VERSION="1.0";this.ba=new Bf;this.aa=new Ef;this.K=new Map;this.ja=(b,c,d,e,f)=>{this.notifyAppError(typeof b==="string"?b:f?.message||"Script execution error");return!0};this.ia=b=>{b=b.reason;this.notifyAppError(typeof b==="string"?b:b?.message||"Unhandled promise rejection")};this.clientType="notebooklm-web";Gf(this);var a=lf(this.G);a.includes(10)&&(window.onerror=this.ja,window.addEventListener("unhandledrejection",this.ia));a.includes(6)&&a.includes(2)&&
+(this.openArtifactCustomizationDialogWithInitialPrompt=b=>{b=JSON.stringify(b);this.sendMessage("OpenArtifactCustomizationDialogWithInitialPrompt",b)});a.includes(7)&&(this.updateAppData=async(b,c)=>{try{this.sendMessage("UpdateAppData",JSON.stringify({appData:b,etag:c}))}catch(d){throw Error(`Failed to update app data: ${d}`);}});if(a.includes(8)){let b=new Bf;this.addAppDataListener=c=>{b.subscribe(c)};this.da=b}a.includes(3)&&(this.askQuestion=b=>{this.sendMessage("AskQuestion",b)});a.includes(25)&&
+(this.dispatchStreamzEvent=b=>{this.sendMessage("DispatchStreamzEvent",JSON.stringify(b))});a.includes(9)&&(this.setScheduledNotificationConfigs=async b=>{try{let c=b.map(e=>{var f=new td;f=ic(f,3,eb(Pf(e.type)),0);e.intervalMinutes!=null&&$b(f,1,gb(e.intervalMinutes));if(e.schedulingStatus!=null){var g=new sd;g=ic(g,1,eb(Qf(e.schedulingStatus)),0);wc(f,4,g)}e.createTime!=null&&(g=new rc,rd(g,e.createTime.getTime()),wc(f,2,g));return f}),d=Sc(vd(c));this.sendMessage("SetScheduledNotificationConfigs",
+d)}catch(c){throw c instanceof Error?c:Error(`Error serializing configs: ${c}`);}},this.getArtifactUserState=async()=>{var b=await If(this,"GetArtifactUserState","GetArtifactUserStateResponse",5E3,"getArtifactUserState timed out after 5000ms");if(b)try{return Jf(b)}catch(c){throw c instanceof Error?c:Error(String(c));}return null});a.includes(11)&&(this.updateScheduledNotificationConfig=async b=>{try{var c=new td;var d=ic(c,3,eb(Pf(b.type)),0);b.intervalMinutes!=null&&$b(d,1,gb(b.intervalMinutes));
+if(b.schedulingStatus!=null){var e=new sd;var f=ic(e,1,eb(Qf(b.schedulingStatus)),0);wc(d,4,f)}if(b.createTime!=null){let h=new rc;rd(h,b.createTime.getTime());wc(d,2,h)}let g=Sc(d);this.sendMessage("UpdateScheduledNotificationConfig",g)}catch(g){throw g instanceof Error?g:Error(`Error serializing config: ${g}`);}},this.listScheduledNotificationConfigs=async b=>{if(b=await If(this,"ListScheduledNotificationConfigs","ListScheduledNotificationConfigsResponse",5E3,"listScheduledNotificationConfigs timed out after 5000ms",
+b))try{return Lf(b).scheduledNotificationConfigs??[]}catch(c){throw c instanceof Error?c:Error(String(c));}return[]});a.includes(12)&&(this.getSessionIntent=()=>If(this,"GetSessionIntent","GetSessionIntentResponse",5E3,"getSessionIntent timed out after 5000ms"));a.includes(13)&&(this.checkNotificationPreference=async b=>{if(b==="unspecified")throw Error("Cannot check notification preference for UNKNOWN notification type.");return await If(this,"CheckNotificationPreference","CheckNotificationPreferenceResponse",
+15E3,"checkNotificationPreference timed out after 15000ms",b)==="NOTIFICATION_ENABLED"},this.getNotificationPreferenceStatus=async b=>{if(b==="unspecified")throw Error("Cannot get notification preference status for UNKNOWN notification type.");return await If(this,"GetNotificationPreferenceStatus","GetNotificationPreferenceStatusResponse",15E3,"getNotificationPreferenceStatus timed out after 15000ms",b)==="NOTIFICATION_ENABLED"});a.includes(14)&&(this.callModel=async(b,c)=>new Promise((d,e)=>{var f=
+crypto?.randomUUID?.()||Math.random().toString(36).substring(2),g=0;Ff(this,f,(h,l)=>{if(c&&h){let k=h.slice(g);g=h.length;k&&c(k)}l&&d(h||"")},e);this.sendMessage("CallModel",JSON.stringify({prompt:b,requestId:f}))}))}sendMessage(a,b){window.parent.postMessage({version:this.API_VERSION,action:a,payload:b??""},"*")}hasCapability(a){return a!==0&&lf(this.G).includes(a)}addThemeChangeListener(a,b){this.ba.subscribe(a);b&&this.sendMessage("GetTheme","")}addRenderingModeChangeListener(a){this.aa.subscribe(a)}notifyAppReady(){lf(this.G).includes(4)&&
+this.sendMessage("AppReady")}notifyAppError(a){lf(this.G).includes(10)&&this.sendMessage("AppError",a)}setAppState(a){try{let b=id(a);if(!b)return Promise.reject(Error("Failed to convert state to Struct"));let c=Sc(b);this.sendMessage("SetAppState",c);return Promise.resolve()}catch(b){return Promise.reject(b instanceof Error?b:Error(`Error serializing app state: ${b}`))}}async getAppState(){var a=await If(this,"GetAppState","GetAppStateResponse",5E3,"getAppState timed out after 5000ms");if(a)try{return ld(nd(a))}catch(b){throw b instanceof
+Error?b:Error(String(b));}return null}triggerFileDownload(a){a=JSON.stringify(a);this.sendMessage("TriggerFileDownload",a)}dispatchLogEvent(a){lf(this.G).includes(1)&&this.sendMessage("DispatchLogEvent",a)}}function Pf(a){switch(a){case "study_reminder":return 1;case "fsrs_review_reminder":return 2;default:return 0}}function Kf(a){switch(a){case 1:return"study_reminder";case 2:return"fsrs_review_reminder";default:return"unspecified"}}
+function Mf(a){switch(a){case 1:return"pending";case 2:return"scheduled";case 3:return"failed";case 4:return"disabled";default:return"unspecified"}}function Qf(a){switch(a){case "pending":return 1;case "scheduled":return 2;case "failed":return 3;case "disabled":return 4;default:return 0}}
+function Of(){var a=document.querySelector("script[data-api-capabilities]")?.getAttribute("data-api-capabilities");if(!a)return new mf;try{let b=atob(a),c=new Uint8Array(b.length);for(a=0;a<b.length;a++)c[a]=b.charCodeAt(a);if(c)return nf(c)}catch(b){console.error("Failed to decode client capabilities:",b)}return new mf};window.notebookAppApi=new class extends Nf{};}).call(this);</script>
+  <script>
+    const COMBATANTS = [
+      {
+        id: `alkefor`,
+        name: `Alkefor`,
+        fullName: `Al-Karim Fatani`,
+        shortLabel: `Alkefor`,
+        title: `The Chess Sorcerer · King of Mokba`,
+        category: `cosmic`,
+        species: `Human (Egyptian, 3,000 yrs)`,
+        stats: { offense: 84, defense: 82, tactics: 99, hax: 91, mobility: 78 },
+        tier: 88,
+        tags: [`Chess Sorcery`, `Time Travel`, `Foresight`],
+        abilities: [
+          `Chess Sorcery: Mastered conventional magic for 500 years before fusing sorcery with chess; has never lost a single match.`,
+          `Time Manipulation & Foresight: Travels through time via chess-based abilities (sent Titran 2,000 years into the past) and foresees the Great Earth War.`,
+          `Royal Command of Mokba: Liberated Mokba from a dictator; commands absolute loyalty from the 2,000-ft guardian Titran and discovered Fachzent.`,
+          `3,000-Year Mastermind: Conceals unmatched strategic calculation behind constant smiling and playful humor.`
+        ],
+        weakness: `Refuses to abuse time travel to bypass destined events like the Great Earth War; relies on strategic positioning over raw physical durability.`,
+        loreNote: `Speaks Arabic, English, Mokban, and many other languages; treats everyone kindly regardless of royal status.`,
+        sigil: `chess`
+      },
+      {
+        id: `allen`,
+        name: `Allen`,
+        fullName: `Allen (Son of Zach)`,
+        shortLabel: `Allen`,
+        title: `Earth's Alien Protector`,
+        category: `powerhouse`,
+        species: `Alien (Human mother, Alien father Zach)`,
+        stats: { offense: 88, defense: 85, tactics: 58, hax: 76, mobility: 90 },
+        tier: 85,
+        tags: [`Energy Absorption`, `Plasma Blasts`, `Flight`],
+        abilities: [
+          `Energy Absorption & Control: Absorbs enemy energy, plasma blasts, solar, atomic, molecular, thermal, heat, and kinetic energy at will.`,
+          `Energy Attacks & Superheated Vision: Converts stored energy into explosive detonations, energy shots, punches, and superheated eye beams.`,
+          `Superhuman Physique & Flight: High-speed energy flight paired with immense alien strength.`
+        ],
+        weakness: `Holds a strict no-killing rule and can be careless in battle, creating openings against ruthless or hax-heavy foes.`,
+        loreNote: `Mother was killed by Satanstar when Allen was young; Zach banished Satanstar and left Earth to hunt him across the universe.`,
+        sigil: `solar`
+      },
+      {
+        id: `anti_zero`,
+        name: `Anti-Zero`,
+        fullName: `Anti-Zero`,
+        shortLabel: `Anti-Zero`,
+        title: `The Logic-Bypassing Anomaly`,
+        category: `cosmic`,
+        species: `Genderless Anomaly (he/him)`,
+        stats: { offense: 99, defense: 99, tactics: 42, hax: 100, mobility: 94 },
+        tier: 100,
+        tags: [`Logic Bypass`, `Reality Anomaly`, `Unrecognized`],
+        abilities: [
+          `Absolute Logic Bypass: Defies biological, chemical, physical, mathematical, causality, dimensional, fundamental reality, and narrative logic.`,
+          `Unrecognized Existence: The universe does not register his existence even though beings can see and perceive him.`,
+          `Cosmic Exploration: Traverses galaxies effortlessly after a catastrophic incident in the galaxy God once granted him.`
+        ],
+        weakness: `Possesses limited intelligence compared to God and does not fully understand his own abilities; driven by curiosity rather than combat intent.`,
+        loreNote: `Accidentally created by God during universe creation; longs to understand true creation and find a peaceful habitable world.`,
+        sigil: `paradox`
+      },
+      {
+        id: `don_claire`,
+        name: `Don Claire`,
+        fullName: `Don Claire`,
+        shortLabel: `Don Claire`,
+        title: `Mercenary & Horror Hunter`,
+        category: `tactical`,
+        species: `Human (Reincarnated Superhuman, 28)`,
+        stats: { offense: 74, defense: 64, tactics: 91, hax: 72, mobility: 75 },
+        tier: 72,
+        tags: [`Mystical Guns`, `Hide & Seek`, `Bag Lubeg`],
+        abilities: [
+          `Blend & Hide and Seek: Blends into any environment even in bright light; while blended, Hide and Seek erases awareness of his presence.`,
+          `Mystical Guns (Demon Pact): Dual infinite-ammo firearms that cannot be phased through and harm supernatural beings like ghosts and demons.`,
+          `Bag Lubeg: Demon-pact dimensional satchel with infinite internal capacity that teleports registered gear directly to any body part on thought.`,
+          `Elite Combat Training: Former Navy SEAL & Air Force veteran trained to superhuman level by Tibetan monks.`
+        ],
+        weakness: `Enemies can still sense his presence while in Blend state; fights only for money or to protect his 10-year-old adopted sister.`,
+        loreNote: `Bound to an internal demon originally connected to Hell; previously wiped out an entire invading army single-handedly before reincarnating.`,
+        sigil: `pistols`
+      },
+      {
+        id: `gigamonit`,
+        name: `Gigamonit Nortsar`,
+        fullName: `Gigamonit Nortsar`,
+        shortLabel: `Gigamonit`,
+        title: `Galaxy Leader of Galgala`,
+        category: `powerhouse`,
+        species: `Galactic Titan`,
+        stats: { offense: 95, defense: 88, tactics: 68, hax: 55, mobility: 89 },
+        tier: 89,
+        tags: [`Asteroid Punch`, `Danger Sense`, `Quake Charge`],
+        abilities: [
+          `Asteroid-Shattering Strength: Monster physique delivers single punches powerful enough to shatter asteroids and unleash wide shockwaves.`,
+          `Danger Sense Eye: Forehead eye detects incoming danger; despite occasional false alarms, he never misses a single target.`,
+          `Body Charging & Speed: Charges his body to surpass baseline strength (triggering earthquakes) while moving with extreme speed and leaps.`
+        ],
+        weakness: `Oversensitive Danger Sense can trigger phantom threat readings when nobody is nearby; relies primarily on physical might over mystical hax.`,
+        loreNote: `Name combines "Giga" (Giant) and "Monit" (Monitor), reflecting his role watching over the galaxy Galgala.`,
+        sigil: `eye`
+      },
+      {
+        id: `gingson`,
+        name: `Gingson`,
+        fullName: `Gingson`,
+        shortLabel: `Gingson`,
+        title: `Successor of the Harbinger of Fortune`,
+        category: `cosmic`,
+        species: `Human Empowered (23)`,
+        stats: { offense: 94, defense: 86, tactics: 79, hax: 95, mobility: 72 },
+        tier: 90,
+        tags: [`1,000 Rolls/Sec`, `One-Hit Weapons`, `Healing Palm`],
+        abilities: [
+          `Gambling Wristwatch (1,000/sec): Unremovable device rolls random rewards—power-ups, regeneration, protection fields, untouchability, invisibility, and immortality.`,
+          `One-Hit Deadly Weapons: Single-use summoned weapons (katana, scythe, sniper, spear, etc.) kill any opponent in one hit unless untouchable.`,
+          `Infinite Coin Throwing & Healing: Generates coins inflicting random effects; healing palm cures all injuries, diseases, and curses on the living.`
+        ],
+        weakness: `Outcomes depend on random rolls rather than luck manipulation; each Deadly Weapon vanishes after one use and cannot kill untouchable foes.`,
+        loreNote: `Inherited the 900-year-old Harbinger of Fortune power at age 13 after winning a $100M lottery at 6 and owning a casino at 10.`,
+        sigil: `roulette`
+      },
+      {
+        id: `hazarillo`,
+        name: `Hazarillo`,
+        fullName: `Hazarillo`,
+        shortLabel: `Hazarillo`,
+        title: `The Toxic Armadillo`,
+        category: `powerhouse`,
+        species: `Mutated Human (Former Scientist)`,
+        stats: { offense: 76, defense: 84, tactics: 56, hax: 62, mobility: 70 },
+        tier: 70,
+        tags: [`Corrosive Poison`, `Super Impenetrable`, `Body Roll`],
+        abilities: [
+          `Super Impenetrability & Tough Skin: Mutated hide shrugs off heavy detonations with barely a scratch.`,
+          `Corrosive Poison & Toxic Infliction: Every strike coats foes in acid-like toxins that burn flesh (effectiveness scales against target durability).`,
+          `Rolling Mastery & Super Strength: Curls into a high-momentum armored ball with superhuman jumping and crushing impact.`
+        ],
+        weakness: `Poison does not automatically bypass extreme skin durability or acid-proof armor; lacks flight and long-range projectiles.`,
+        loreNote: `Imprisoned in toxic waste and armadillo remains by a corrupt ruler who murdered his family; now despises humanity.`,
+        sigil: `hazard`
+      },
+      {
+        id: `satanstar`,
+        name: `Satanstar`,
+        fullName: `Satanstar`,
+        shortLabel: `Satanstar`,
+        title: `Cosmic Devil · Ruler of Hell`,
+        category: `cosmic`,
+        species: `Cosmic Entity / Devil (Outside Universe)`,
+        stats: { offense: 97, defense: 94, tactics: 82, hax: 97, mobility: 92 },
+        tier: 96,
+        tags: [`Reality & Soul`, `Infinite Loop`, `Hellfire`],
+        abilities: [
+          `Reality, Soul & Dimensional Manipulation: Warps dimensions, souls, size, and reality; traps targets inside an Infinite Loop.`,
+          `Hellfire, Sorcery & Magic Absorption: Commands hellfire, mystical projectiles, barriers, portals, transformation, and absorbs incoming magic.`,
+          `Supernatural Regeneration & Troop Summoning: Regenerates rapidly and summons troops stronger than every devil in Hell.`
+        ],
+        weakness: `Vast energy reserves can still be exploited by sustained Energy Absorption—the exact reason Allen's father Zach managed to banish him.`,
+        loreNote: `Never born; conquered over 1,000 galaxies before invading the Milky Way and killing Allen's mother on Earth.`,
+        sigil: `hellstar`
+      },
+      {
+        id: `slivetireste`,
+        name: `Slivetireste`,
+        fullName: `Slivestre Tyrique`,
+        shortLabel: `Slivetireste`,
+        title: `Tactical Support Strategist`,
+        category: `tactical`,
+        species: `Human (No Superpowers)`,
+        stats: { offense: 60, defense: 74, tactics: 98, hax: 52, mobility: 72 },
+        tier: 66,
+        tags: [`Extraordinary IQ`, `Holo-Mapping`, `Indestructible Suit`],
+        abilities: [
+          `Extraordinary Intelligence & Holo-Mapping: One of the highest IQs recorded; triggers pre-placed bombs, traps, and shock nodes via holo-map.`,
+          `Indestructible Costume & Gliding Cape: Armor is completely immune to acid, cutting attacks, and physical wear.`,
+          `Tri-Mode Whiplash, X-Ray Helmet & Danger Sense: Wrist whiplash deals Shock, Incinerate, or Coldsnap; microwave leg sensor reads weapons and emotions.`
+        ],
+        weakness: `No innate superpowers and weak direct hand-to-hand fighting; depends on battlefield preparation, traps, and tactical control.`,
+        loreNote: `Former ace pilot who idolized Iron Dan; proved his worth by saving Superhero HQ through strategy when brawlers were overwhelmed.`,
+        sigil: `holo`
+      },
+      {
+        id: `soundwaste`,
+        name: `Soundwaste`,
+        fullName: `Soundwaste`,
+        shortLabel: `Soundwaste`,
+        title: `The 100,000 BPM Acoustic Mech`,
+        category: `guardian`,
+        species: `Humanoid Mech (Former Human Leader)`,
+        stats: { offense: 79, defense: 73, tactics: 64, hax: 58, mobility: 81 },
+        tier: 71,
+        tags: [`100,000 BPM`, `16 Speakers`, `Sound Flight`],
+        abilities: [
+          `16 Distributed Speakers (100,000 BPM): Each body speaker independently unleashes destructive ultra-high-frequency sound havoc.`,
+          `Sound & Recoil Immunity: Completely immune to his own acoustic devastation, ear bursts, and recoil; can seal his ears shut.`,
+          `Sound-Based Flight: Propels himself through the air using directional acoustic blasts from his feet.`
+        ],
+        weakness: `Acoustic shockwaves struggle against energy-absorbing foes or truly indestructible guardians, and offer no defense against reality warping.`,
+        loreNote: `Former county leader and navy soldier whose mind was transferred into a mech body while dying of cancer; hero to his own kingdom.`,
+        sigil: `sonic`
+      },
+      {
+        id: `syphron`,
+        name: `Syphron`,
+        fullName: `Syphron (Saint Vance / Specimen Z)`,
+        shortLabel: `Syphron`,
+        title: `The Biological Adapter`,
+        category: `powerhouse`,
+        species: `Mutated Super-Soldier (WWI Survivor)`,
+        stats: { offense: 78, defense: 96, tactics: 71, hax: 84, mobility: 74 },
+        tier: 84,
+        tags: [`Adaptation`, `Repair Suit`, `Hand Morphing`],
+        abilities: [
+          `Biological Adaptation: Adapts to virtually anything that fails to kill him in one hit—nuclear blasts, radiation, poison, fire, cold, drowning, ageing, and trauma.`,
+          `Mechanical Repair Suit & Regeneration: Automated back appendages and torso armor actively repair his biological limbs and body.`,
+          `Hand Morphing: Transforms his biological hands into specialized melee weapons during close-quarters combat.`
+        ],
+        weakness: `Adaptation is NOT instantaneous—an overwhelming attack capable of killing him in a single hit defeats him before adaptation engages.`,
+        loreNote: `Survived World War I and a 1940 super-serum injection; defined by one rule: "If it doesn't kill him, he'll adapt."`,
+        sigil: `helix`
+      },
+      {
+        id: `takame_eudoki`,
+        name: `Takame Eudoki`,
+        fullName: `Takame Eudoki`,
+        shortLabel: `Takame`,
+        title: `One Sword Style · Smoke Master`,
+        category: `tactical`,
+        species: `Human (Superhuman Physique, 32)`,
+        stats: { offense: 83, defense: 79, tactics: 84, hax: 74, mobility: 86 },
+        tier: 80,
+        tags: [`One Sword Style`, `Indestructible Smoke`, `Flight`],
+        abilities: [
+          `Indestructible Smoke Manipulation: Smoke cannot be destroyed; used for concealment, solid barriers, flight, and ranged sword constructs.`,
+          `One Sword Style Mastery: Ranked among the greatest swordsmen alive; can wield his physical blade directly or remotely via smoke.`,
+          `Superhuman Physique: Trained to peak maturity by the Maitre des Montagnes, expanding his maximum smoke output.`
+        ],
+        weakness: `Smoke volume is bounded by what his body can accommodate; X-ray vision can locate him inside concealment clouds.`,
+        loreNote: `Son of Japan's saviors Yorochi and Hibika Eudoki; raised secretly in France for 15 years before even learning his own name.`,
+        sigil: `blade`
+      },
+      {
+        id: `titran`,
+        name: `Titran`,
+        fullName: `Titran`,
+        shortLabel: `Titran`,
+        title: `Ancient Celestial Guardian`,
+        category: `guardian`,
+        species: `Artificial Robot (2,000 ft tall)`,
+        stats: { offense: 86, defense: 99, tactics: 77, hax: 88, mobility: 62 },
+        tier: 92,
+        tags: [`Indestructible`, `Force Immunity`, `Banishment`],
+        abilities: [
+          `Absolute Indestructibility & Force Immunity: 2,000-ft solid metal body is impenetrable and immune to magnetic, energy, and telekinetic forces.`,
+          `Territorial Authority & Banishment: Projects protective force fields and effortlessly banishes unwanted intruders from guarded space.`,
+          `Anti-Manipulation & Chain Hook Arm: Independent consciousness immune to control; wields a colossal chain and claw hook arm.`
+        ],
+        weakness: `Only accepts orders from Alkefor, refuses to protect itself over others, and moves at steady celestial walking speed while avoiding harm to tiny creatures.`,
+        loreNote: `Built in the future by Fachzent (Allen's 9th-generation descendant) and sent 2,000 years into the past to guard Ouval de Lokbo Kronis.`,
+        sigil: `guardian`
+      }
+    ];
+
+    const UNPROFILED_ROSTER = [
+      { name: `Ace`, status: `Visual Dossier Only`, note: `Portrait archived without written ability or lore profile.` },
+      { name: `Arron`, status: `Visual Dossier Only`, note: `Portrait archived without written ability or lore profile.` },
+      { name: `Blackburn`, status: `Visual Dossier Only`, note: `Portrait archived without written ability or lore profile.` },
+      { name: `Bryan Ren`, status: `Visual Dossier Only`, note: `Portrait archived without written ability or lore profile.` },
+      { name: `Cosmica`, status: `Visual Dossier Only`, note: `Portrait archived without written ability or lore profile.` },
+      { name: `Crove`, status: `Visual Dossier Only`, note: `Portrait archived without written ability or lore profile.` },
+      { name: `Crycpal`, status: `Visual Dossier Only`, note: `Portrait archived without written ability or lore profile.` },
+      { name: `Fifiare`, status: `Visual Dossier Only`, note: `Portrait archived without written ability or lore profile.` },
+      { name: `Lockborne`, status: `Visual Dossier Only`, note: `Portrait archived without written ability or lore profile.` },
+      { name: `Starriel`, status: `Visual Dossier Only`, note: `Portrait archived without written ability or lore profile.` }
+    ];
+
+    const appState = {
+      fighterAId: `allen`,
+      fighterBId: `satanstar`,
+      lockA: false,
+      lockB: false,
+      allowMirror: false,
+      fastMode: false,
+      spinningA: false,
+      spinningB: false,
+      angleA: 0,
+      angleB: 0,
+      filterCategory: `all`,
+      simSeed: 1,
+      history: [],
+      records: {}
+    };
+
+    const wheelAnim = { a: null, b: null };
+    let phaseTimers = [];
+
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    function getFighter(id) {
+      return COMBATANTS.find(c => c.id === id) || COMBATANTS[0];
+    }
+
+    function getIndexById(id) {
+      const idx = COMBATANTS.findIndex(c => c.id === id);
+      return idx >= 0 ? idx : 0;
+    }
+
+    function targetAngleForIndex(index, total) {
+      const slice = (Math.PI * 2) / total;
+      return -Math.PI / 2 - (index + 0.5) * slice;
+    }
+
+    function buildSigilSVG(sigil, colorVar) {
+      const stroke = `var(${colorVar})`;
+      const shapes = {
+        chess: `<path d="M12 3l4 4-2 2 3 5H7l3-5-2-2 4-4z" stroke="${stroke}" stroke-width="1.8" fill="none"/><path d="M6 19h12M8 14v5m8-5v5" stroke="${stroke}" stroke-width="1.8"/><circle cx="12" cy="7" r="1.5" fill="${stroke}"/>`,
+        solar: `<circle cx="12" cy="12" r="4.5" stroke="${stroke}" stroke-width="1.8" fill="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.2 2.2m9.8 9.8l2.2 2.2M19.1 4.9l-2.2 2.2M7.1 16.9l-2.2 2.2" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round"/>`,
+        paradox: `<path d="M12 3a9 9 0 1 0 9 9" stroke="${stroke}" stroke-width="1.8" fill="none"/><path d="M7 7l10 10M17 7L7 17" stroke="${stroke}" stroke-width="1.8"/><rect x="14" y="3" width="7" height="7" stroke="${stroke}" stroke-width="1.6" fill="none"/>`,
+        pistols: `<path d="M3 10h11l2-3h3l-1 4h-4l-2 7H9l1.5-5H3z" stroke="${stroke}" stroke-width="1.7" fill="none"/><circle cx="17.5" cy="17.5" r="2.5" stroke="${stroke}" stroke-width="1.6" fill="none"/>`,
+        eye: `<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6z" stroke="${stroke}" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3" stroke="${stroke}" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="1" fill="${stroke}"/>`,
+        roulette: `<circle cx="12" cy="12" r="9" stroke="${stroke}" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3.5" stroke="${stroke}" stroke-width="1.6" fill="none"/><path d="M12 3v5.5M12 15.5V21M3 12h5.5M15.5 12H21" stroke="${stroke}" stroke-width="1.5"/>`,
+        hazard: `<polygon points="12,3 21,19 3,19" stroke="${stroke}" stroke-width="1.8" fill="none"/><path d="M12 9v5" stroke="${stroke}" stroke-width="2"/><circle cx="12" cy="16.5" r="1" fill="${stroke}"/>`,
+        hellstar: `<polygon points="12,2 14.9,8.6 22,9.3 16.6,14 18.2,21 12,17.3 5.8,21 7.4,14 2,9.3 9.1,8.6" stroke="${stroke}" stroke-width="1.7" fill="none"/><circle cx="12" cy="12" r="2.2" fill="${stroke}"/>`,
+        holo: `<polygon points="12,2 21,7 21,17 12,22 3,17 3,7" stroke="${stroke}" stroke-width="1.7" fill="none"/><path d="M12 2v20M3 7l18 10M21 7L3 17" stroke="${stroke}" stroke-width="1.2"/>`,
+        sonic: `<path d="M4 9v6h4l5 4V5L8 9H4z" stroke="${stroke}" stroke-width="1.8" fill="none"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" fill="none"/>`,
+        helix: `<path d="M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9" stroke="${stroke}" stroke-width="1.8" fill="none"/><path d="M8 6h8M8 18h8" stroke="${stroke}" stroke-width="1.4"/>`,
+        blade: `<path d="M19 3L8 14l-3 5 5-3L21 5z" stroke="${stroke}" stroke-width="1.8" fill="none"/><path d="M6 12c-2 0-3 1.5-3 3s1.5 3 3 3h4" stroke="${stroke}" stroke-width="1.5" fill="none"/>`,
+        guardian: `<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z" stroke="${stroke}" stroke-width="1.8" fill="none"/><path d="M9 12h6M12 9v6" stroke="${stroke}" stroke-width="1.8"/>`
+      };
+      return `<svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true">${shapes[sigil] || shapes.guardian}</svg>`;
+    }
+
+    function populateSelects() {
+      const selA = document.getElementById(`select-a`);
+      const selB = document.getElementById(`select-b`);
+      if (!selA || !selB) return;
+      const optionsHtml = COMBATANTS.map(c => `<option value="${c.id}">${c.name} — ${c.title}</option>`).join(``);
+      selA.innerHTML = optionsHtml;
+      selB.innerHTML = optionsHtml;
+      selA.value = appState.fighterAId;
+      selB.value = appState.fighterBId;
+    }
+
+    function drawWheel(canvasId, angle, selectedIndex, accentVar) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const displaySize = canvas.clientWidth || 340;
+      const targetPx = Math.round(displaySize * dpr);
+      if (canvas.width !== targetPx || canvas.height !== targetPx) {
+        canvas.width = targetPx;
+        canvas.height = targetPx;
+      }
+      const ctx = canvas.getContext(`2d`);
+      if (!ctx) return;
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const radius = Math.min(cx, cy) - 18 * dpr;
+      const total = COMBATANTS.length;
+      const slice = (Math.PI * 2) / total;
+
+      const bgDark = cssVar(`--surface-container-low`);
+      const bgAlt = cssVar(`--surface-container`);
+      const bgHigh = cssVar(`--surface-container-high`);
+      const borderCol = cssVar(`--outline-variant`);
+      const accent = cssVar(accentVar);
+      const textMain = cssVar(`--on-surface`);
+      const textMuted = cssVar(`--on-surface-variant`);
+      const pointerCol = cssVar(`--tertiary`);
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Outer ring
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 6 * dpr, 0, Math.PI * 2);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2 * dpr;
+      ctx.stroke();
+
+      // Determine current pointer slice
+      const normAngle = ((-Math.PI / 2 - angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const activeIdx = Math.floor(normAngle / slice) % total;
+
+      for (let i = 0; i < total; i++) {
+        const start = angle + i * slice;
+        const end = start + slice;
+        const isHit = i === activeIdx;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, start, end);
+        ctx.closePath();
+
+        if (isHit) {
+          ctx.fillStyle = bgHigh;
+        } else {
+          ctx.fillStyle = i % 2 === 0 ? bgDark : bgAlt;
+        }
+        ctx.fill();
+
+        ctx.strokeStyle = isHit ? accent : borderCol;
+        ctx.lineWidth = (isHit ? 2 : 1) * dpr;
+        ctx.stroke();
+
+        // Label
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(start + slice / 2);
+        ctx.textAlign = `right`;
+        ctx.textBaseline = `middle`;
+        ctx.font = `${isHit ? 700 : 500} ${Math.round(10.5 * dpr)}px "Space Mono", monospace`;
+        ctx.fillStyle = isHit ? accent : textMuted;
+        ctx.fillText(COMBATANTS[i].shortLabel.toUpperCase(), radius - 12 * dpr, 0);
+        ctx.restore();
+      }
+
+      // Center hub
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24 * dpr, 0, Math.PI * 2);
+      ctx.fillStyle = cssVar(`--background`);
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2 * dpr;
+      ctx.stroke();
+
+      ctx.font = `700 ${Math.round(10 * dpr)}px "Sora", sans-serif`;
+      ctx.fillStyle = textMain;
+      ctx.textAlign = `center`;
+      ctx.textBaseline = `middle`;
+      ctx.fillText(canvasId.endsWith(`a`) ? `A` : `B`, cx, cy);
+
+      // Top pointer triangle
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - radius + 4 * dpr);
+      ctx.lineTo(cx - 9 * dpr, cy - radius - 14 * dpr);
+      ctx.lineTo(cx + 9 * dpr, cy - radius - 14 * dpr);
+      ctx.closePath();
+      ctx.fillStyle = pointerCol;
+      ctx.fill();
+    }
+
+    function renderWheels() {
+      drawWheel(`wheel-canvas-a`, appState.angleA, getIndexById(appState.fighterAId), `--primary`);
+      drawWheel(`wheel-canvas-b`, appState.angleB, getIndexById(appState.fighterBId), `--secondary`);
+
+      const fA = getFighter(appState.fighterAId);
+      const fB = getFighter(appState.fighterBId);
+
+      const nameA = document.getElementById(`wheel-name-a`);
+      const classA = document.getElementById(`wheel-class-a`);
+      const nameB = document.getElementById(`wheel-name-b`);
+      const classB = document.getElementById(`wheel-class-b`);
+      if (nameA) nameA.textContent = fA.name;
+      if (classA) classA.textContent = fA.title;
+      if (nameB) nameB.textContent = fB.name;
+      if (classB) classB.textContent = fB.title;
+
+      const selA = document.getElementById(`select-a`);
+      const selB = document.getElementById(`select-b`);
+      if (selA) selA.value = fA.id;
+      if (selB) selB.value = fB.id;
+    }
+
+    function setSpinControlsDisabled(disabled) {
+      const ids = [`btn-spin-both`, `btn-spin-a`, `btn-spin-b`, `select-a`, `select-b`];
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = disabled;
+      });
+    }
+
+    function pickRandomTarget(excludeId) {
+      const pool = (!appState.allowMirror && excludeId)
+        ? COMBATANTS.filter(c => c.id !== excludeId)
+        : COMBATANTS;
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function animateWheel(side, targetFighter, onDone) {
+      const isA = side === `A`;
+      const idx = getIndexById(targetFighter.id);
+      const baseTarget = targetAngleForIndex(idx, COMBATANTS.length);
+      const startAngle = isA ? appState.angleA : appState.angleB;
+
+      // Ensure 4 to 6 forward rotations
+      const currentTurns = Math.floor(startAngle / (Math.PI * 2));
+      const extraSpins = 4 + Math.floor(Math.random() * 2);
+      let endAngle = baseTarget + (currentTurns + extraSpins) * Math.PI * 2;
+      while (endAngle <= startAngle + Math.PI * 4) {
+        endAngle += Math.PI * 2;
+      }
+
+      const reduced = window.matchMedia(`(prefers-reduced-motion: reduce)`).matches;
+      const duration = (appState.fastMode || reduced) ? 50 : 1650;
+      const startTime = performance.now();
+
+      if (wheelAnim[side.toLowerCase()]) {
+        cancelAnimationFrame(wheelAnim[side.toLowerCase()]);
+      }
+
+      if (isA) appState.spinningA = true;
+      else appState.spinningB = true;
+
+      function frame(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / duration);
+        // Quartic ease out for mechanical wheel deceleration
+        const eased = 1 - Math.pow(1 - t, 4);
+        const cur = startAngle + (endAngle - startAngle) * eased;
+
+        if (isA) {
+          appState.angleA = cur;
+          drawWheel(`wheel-canvas-a`, cur, idx, `--primary`);
+        } else {
+          appState.angleB = cur;
+          drawWheel(`wheel-canvas-b`, cur, idx, `--secondary`);
+        }
+
+        if (t < 1) {
+          wheelAnim[side.toLowerCase()] = requestAnimationFrame(frame);
+        } else {
+          if (isA) {
+            appState.spinningA = false;
+            appState.fighterAId = targetFighter.id;
+          } else {
+            appState.spinningB = false;
+            appState.fighterBId = targetFighter.id;
+          }
+          renderWheels();
+          if (onDone) onDone();
+        }
+      }
+
+      wheelAnim[side.toLowerCase()] = requestAnimationFrame(frame);
+    }
+
+    function spinBothWheels() {
+      if (appState.spinningA || appState.spinningB) return;
+      if (appState.lockA && appState.lockB) {
+        const status = document.getElementById(`spin-status`);
+        if (status) status.textContent = `Both slots are locked — unlock at least one slot to spin.`;
+        return;
+      }
+
+      setSpinControlsDisabled(true);
+      const status = document.getElementById(`spin-status`);
+      if (status) status.textContent = `Spinning Warvel fate wheels…`;
+
+      const targetA = appState.lockA ? getFighter(appState.fighterAId) : pickRandomTarget(appState.lockB ? appState.fighterBId : null);
+      const targetB = appState.lockB ? getFighter(appState.fighterBId) : pickRandomTarget(appState.allowMirror ? null : targetA.id);
+
+      let pending = (appState.lockA ? 0 : 1) + (appState.lockB ? 0 : 1);
+      function checkComplete() {
+        pending -= 1;
+        if (pending <= 0) {
+          setSpinControlsDisabled(false);
+          if (status) status.textContent = `Locked in: ${targetA.name} vs ${targetB.name}`;
+          refreshBattlefield(true);
+        }
+      }
+
+      if (!appState.lockA) animateWheel(`A`, targetA, checkComplete);
+      if (!appState.lockB) animateWheel(`B`, targetB, checkComplete);
+    }
+
+    function spinSingleWheel(side) {
+      if (appState.spinningA || appState.spinningB) return;
+      const isA = side === `A`;
+      if ((isA && appState.lockA) || (!isA && appState.lockB)) {
+        const status = document.getElementById(`spin-status`);
+        if (status) status.textContent = `Slot ${side} is locked. Unlock it before spinning.`;
+        return;
+      }
+
+      setSpinControlsDisabled(true);
+      const otherId = isA ? appState.fighterBId : appState.fighterAId;
+      const target = pickRandomTarget(otherId);
+      const status = document.getElementById(`spin-status`);
+      if (status) status.textContent = `Spinning Corner ${side} wheel…`;
+
+      animateWheel(side, target, function () {
+        setSpinControlsDisabled(false);
+        const fA = getFighter(appState.fighterAId);
+        const fB = getFighter(appState.fighterBId);
+        if (status) status.textContent = `Locked in: ${fA.name} vs ${fB.name}`;
+        refreshBattlefield(true);
+      });
+    }
+
+    function manualSelect(side, fighterId) {
+      if (appState.spinningA || appState.spinningB) return;
+      if (side === `A`) {
+        appState.fighterAId = fighterId;
+        appState.angleA = targetAngleForIndex(getIndexById(fighterId), COMBATANTS.length);
+      } else {
+        appState.fighterBId = fighterId;
+        appState.angleB = targetAngleForIndex(getIndexById(fighterId), COMBATANTS.length);
+      }
+      renderWheels();
+      const fA = getFighter(appState.fighterAId);
+      const fB = getFighter(appState.fighterBId);
+      const status = document.getElementById(`spin-status`);
+      if (status) status.textContent = `Manual selection: ${fA.name} vs ${fB.name}`;
+      refreshBattlefield(true);
+    }
+
+    function loadPreset(idA, idB) {
+      if (appState.spinningA || appState.spinningB) return;
+      appState.fighterAId = idA;
+      appState.fighterBId = idB;
+      appState.angleA = targetAngleForIndex(getIndexById(idA), COMBATANTS.length);
+      appState.angleB = targetAngleForIndex(getIndexById(idB), COMBATANTS.length);
+      renderWheels();
+      const fA = getFighter(idA);
+      const fB = getFighter(idB);
+      const status = document.getElementById(`spin-status`);
+      if (status) status.textContent = `Loaded canon clash: ${fA.name} vs ${fB.name}`;
+      refreshBattlefield(true);
+    }
+
+    function toggleLock(side) {
+      if (side === `A`) {
+        appState.lockA = !appState.lockA;
+        const btn = document.getElementById(`btn-lock-a`);
+        if (btn) {
+          btn.setAttribute(`aria-pressed`, String(appState.lockA));
+          btn.textContent = appState.lockA ? `Locked A` : `Lock Slot A`;
+        }
+      } else {
+        appState.lockB = !appState.lockB;
+        const btn = document.getElementById(`btn-lock-b`);
+        if (btn) {
+          btn.setAttribute(`aria-pressed`, String(appState.lockB));
+          btn.textContent = appState.lockB ? `Locked B` : `Lock Slot B`;
+        }
+      }
+    }
+
+    function toggleMirrorMatch() {
+      appState.allowMirror = !appState.allowMirror;
+      const btn = document.getElementById(`btn-mirror-toggle`);
+      if (btn) {
+        btn.setAttribute(`aria-pressed`, String(appState.allowMirror));
+        btn.textContent = `Allow Mirror: ${appState.allowMirror ? `On` : `Off`}`;
+      }
+    }
+
+    function toggleFastMode() {
+      appState.fastMode = !appState.fastMode;
+      const btn = document.getElementById(`btn-fast-toggle`);
+      if (btn) {
+        btn.setAttribute(`aria-pressed`, String(appState.fastMode));
+        btn.textContent = `Instant Resolve: ${appState.fastMode ? `On` : `Off`}`;
+      }
+    }
+
+    // LORE MATCHUP & COUNTER ENGINE
+    function analyzeMatchup(a, b) {
+      const pairKey = [a.id, b.id].sort().join(`::`);
+      let loreConnection = null;
+      const interactions = [];
+      let probA = 50;
+      let specialVerdict = null;
+      let decisiveFactor = ``;
+
+      // Mirror match check
+      if (a.id === b.id) {
+        loreConnection = {
+          title: `Paradox Mirror Clash`,
+          body: `${a.name} faces an identical timeline duplicate with matching abilities, strengths, and vulnerabilities.`
+        };
+        interactions.push({
+          title: `Symmetric Kit Collision`,
+          body: `Every signature move of ${a.name} is mirrored by an identical counter-response, making initiative and split-second mistakes decisive.`
+        });
+        decisiveFactor = `Identical lore ceilings force a razor-thin 50/50 split decided by opening initiative.`;
+        return { loreConnection, interactions, probA: 50, specialVerdict, decisiveFactor };
+      }
+
+      // Specific canon lore connections & hard rule checks
+      if (pairKey === `allen::satanstar`) {
+        const allenIsA = a.id === `allen`;
+        loreConnection = {
+          title: `Canon Blood Feud // Zach's Legacy`,
+          body: `Satanstar murdered Allen's human mother when Allen was a child. Allen's father Zach couldn't destroy Satanstar, yet banished him because Zach's Energy Absorption threatened to drain Satanstar's vast energy.`
+        };
+        interactions.push({
+          title: `Energy Absorption vs Hellfire & Energy Output`,
+          body: `Just like Zach, Allen can absorb plasma, heat, kinetic blasts, and raw energy—turning Satanstar's hellfire barrages into fuel.`
+        });
+        interactions.push({
+          title: `Cosmic Hax vs No-Killing Carelessness`,
+          body: `Satanstar commands Infinite Loop, Reality Manipulation, and Soul Manipulation, whereas Allen fights carelessly and refuses to kill.`
+        });
+        probA = allenIsA ? 38 : 62;
+        decisiveFactor = `Allen's Energy Absorption keeps him alive and threatens to replicate Zach's banishment, but Satanstar's Reality Manipulation and Infinite Loop punish Allen's carelessness.`;
+      } else if (pairKey === `alkefor::titran`) {
+        const alkIsA = a.id === `alkefor`;
+        loreConnection = {
+          title: `Master & Celestial Guardian`,
+          body: `Alkefor sent Titran 2,000 years into the past with his chess-based time magic to guard Ouval de Lokbo Kronis. Titran accepts orders exclusively from Alkefor.`
+        };
+        interactions.push({
+          title: `Absolute Loyalty Override`,
+          body: `Though Titran has Anti-Manipulation against all external forces, it fundamentally refuses to harm Alkefor and obeys his royal command.`
+        });
+        interactions.push({
+          title: `Absolute Indestructibility vs Chess Time Magic`,
+          body: `If Alkefor refrains from ordering Titran to stand down, Titran's impenetrable metal skin and Force Immunity stall conventional sorcery until time-displacement resolves it.`
+        });
+        probA = alkIsA ? 92 : 8;
+        specialVerdict = `Royal Command Override — Alkefor`;
+        decisiveFactor = `Titran only takes orders from Alkefor and cannot bring itself to strike its King, resolving the clash by loyalty protocol.`;
+      } else if (pairKey === `allen::titran`) {
+        const titranIsA = a.id === `titran`;
+        loreConnection = {
+          title: `Ancestral Lineage // 9 Generations`,
+          body: `Titran was constructed in the future by Fachzent—Allen's descendant nine generations removed—before Alkefor sent Titran back 2,000 years.`
+        };
+        interactions.push({
+          title: `Force Immunity vs Energy Attacks`,
+          body: `Titran is explicitly immune to energy forces, magnetic forces, and telekinesis, neutralizing Allen's plasma blasts and superheated vision.`
+        });
+        interactions.push({
+          title: `Territorial Banishment vs Non-Lethal Caution`,
+          body: `Titran avoids harming living beings needlessly and effortlessly banishes intruders from Ouval de Lokbo Kronis.`
+        });
+        probA = titranIsA ? 78 : 22;
+        decisiveFactor = `Titran's Absolute Indestructibility and Force Immunity wall off Allen's entire energy offense before Territorial Banishment ends the clash.`;
+      } else if (pairKey === `don_claire::satanstar`) {
+        const satIsA = a.id === `satanstar`;
+        loreConnection = {
+          title: `Escaped Hell Pact`,
+          body: `One of Satanstar's devils fled Hell to Earth and forged the pact granting Don Claire his Mystical Guns and Bag Lubeg.`
+        };
+        interactions.push({
+          title: `Mystical Guns vs Cosmic Devil`,
+          body: `Don Claire's infinite-ammo Mystical Guns cannot be phased through and specifically wound demons, letting him ambush via Hide and Seek.`
+        });
+        interactions.push({
+          title: `Ruler of Hell Authority`,
+          body: `Every devil fears Satanstar; Reality, Soul, and Dimensional Manipulation outscale street-level stealth once Satanstar locks onto him.`
+        });
+        probA = satIsA ? 86 : 14;
+        decisiveFactor = `Don Claire's Mystical Guns can draw blood in an opening ambush, yet Satanstar's cosmic Reality Manipulation and Hell summoning overwhelm him.`;
+      } else if (pairKey === `gingson::syphron`) {
+        const gingIsA = a.id === `gingson`;
+        loreConnection = {
+          title: `Unstoppable Gamble vs Unkillable Survivor`,
+          body: `A textbook Warvel paradox: Syphron survives and adapts to anything that fails to kill him in one hit, while Gingson gambles for single-use Deadly Weapons that kill in one hit.`
+        };
+        interactions.push({
+          title: `One-Hit Deadly Weapons vs Adaptation Delay`,
+          body: `Gingson's wristwatch rolls 1,000 times per second; landing a Deadly Weapon directly exploits Syphron's sole weakness before biological adaptation triggers.`
+        });
+        interactions.push({
+          title: `Mechanical Repair Suit & Hand Morphing`,
+          body: `If Gingson opens with low-tier coin throws instead of a Deadly Weapon, Syphron's suit repairs him and his body adapts to survive the duel.`
+        });
+        probA = gingIsA ? 76 : 24;
+        decisiveFactor = `At 1,000 gambles per second, Gingson rapidly rolls Untouchability plus a one-hit Deadly Weapon, bypassing Syphron's adaptation window.`;
+      } else if (pairKey === `hazarillo::slivetireste`) {
+        const slivIsA = a.id === `slivetireste`;
+        loreConnection = {
+          title: `Armor vs Corrosive Mutated Fury`,
+          body: `A tactical deadlock between Hazarillo's acid toxins and Slivetireste's purpose-built Indestructible Costume.`
+        };
+        interactions.push({
+          title: `Acid-Proof Costume vs Corrosive Poison`,
+          body: `Slivetireste's suit is immune to acid and cutting attacks, neutralizing Hazarillo's deadliest toxic infliction.`
+        });
+        interactions.push({
+          title: `Super Impenetrability vs Holo-Mapping Traps`,
+          body: `Hazarillo tanks detonations with barely a scratch, forcing Slivetireste to combine Coldsnap/Shock whiplash and terrain traps to immobilize his roll.`
+        });
+        probA = slivIsA ? 46 : 54;
+        decisiveFactor = `Slivetireste nullifies Hazarillo's poison via his Indestructible Costume, yet Hazarillo's Super Impenetrability and Rolling Mastery threaten to crush traps by brute force.`;
+      } else if (pairKey === `don_claire::slivetireste`) {
+        const slivIsA = a.id === `slivetireste`;
+        loreConnection = {
+          title: `High-IQ Tacticians Duel`,
+          body: `Two unpowered-born humans relying on intellect, preparation, and specialized arsenals.`
+        };
+        interactions.push({
+          title: `X-Ray & Microwave Danger Sense vs Blend`,
+          body: `Slivetireste's leg-wrist microwaves detect held weapons and emotional state while his X-Ray Helmet pierces cover—countering Hide and Seek.`
+        });
+        interactions.push({
+          title: `Bag Lubeg & Tibetan Superhuman Speed`,
+          body: `Don Claire can summon Mystical Guns straight to any limb without holding them beforehand, closing the gap in melee.`
+        });
+        probA = slivIsA ? 41 : 59;
+        decisiveFactor = `Slivetireste's sensors disrupt Don Claire's stealth, yet Don Claire's monk-trained superhuman speed and Bag Lubeg summoning win close-range exchanges.`;
+      }
+
+      // General mechanic engine when not a locked canon pair
+      if (!loreConnection) {
+        // Compute weighted power differential
+        const scoreA = a.tier * 1.45 + (a.stats.hax * 0.45) + (a.stats.tactics * 0.25) + (a.stats.offense * 0.2);
+        const scoreB = b.tier * 1.45 + (b.stats.hax * 0.45) + (b.stats.tactics * 0.25) + (b.stats.offense * 0.2);
+        let rawProb = 50 + (scoreA - scoreB) * 0.72;
+
+        // Rule 1: Anti-Zero Logic Bypass
+        if (a.id === `anti_zero` || b.id === `anti_zero`) {
+          const azIsA = a.id === `anti_zero`;
+          const other = azIsA ? b : a;
+          rawProb = azIsA ? 93 : 7;
+          interactions.push({
+            title: `Logic Bypass vs Rule-Bound Powers`,
+            body: `Anti-Zero defies physical, biological, dimensional, and causality rules, rendering ${other.name}'s conventional defenses and cosmic constraints non-binding.`
+          });
+          interactions.push({
+            title: `Curiosity & Limited Comprehension`,
+            body: `Because Anti-Zero seeks to understand creation rather than destroy out of malice, ${other.name} survives longer only while Anti-Zero observes.`
+          });
+          decisiveFactor = `Logic Bypass invalidates fundamental reality rules, giving Anti-Zero an overwhelming edge despite limited tactical focus.`;
+        } else {
+          // Rule 2: Satanstar cosmic scaling
+          if (a.id === `satanstar` || b.id === `satanstar`) {
+            const sIsA = a.id === `satanstar`;
+            const other = sIsA ? b : a;
+            if (other.id === `gingson`) {
+              rawProb = sIsA ? 57 : 43;
+              interactions.push({
+                title: `Infinite Loop vs 1,000 Gambles/Sec`,
+                body: `Gingson can roll Untouchability, Curse Removal, and One-Hit Deadly Weapons at blinding speed, yet Satanstar's Reality Manipulation and Infinite Loop contest the tempo.`
+              });
+              decisiveFactor = `A razor-edge cosmic duel: Satanstar's Infinite Loop and Reality Manipulation slightly edge Gingson's high-frequency RNG.`;
+            } else {
+              interactions.push({
+                title: `Reality, Soul & Dimensional Manipulation`,
+                body: `Satanstar controls Hellfire, Infinite Loops, and Magic Absorption across 1,000+ conquered galaxies—forcing ${other.name} into survival mode.`
+              });
+            }
+          }
+
+          // Rule 3: Titran Indestructibility & Force Immunity
+          if (a.id === `titran` || b.id === `titran`) {
+            const tIsA = a.id === `titran`;
+            const other = tIsA ? b : a;
+            interactions.push({
+              title: `2,000-ft Indestructibility & Banishment`,
+              body: `Titran's impenetrable metal frame ignores magnetic, energy, and telekinetic attacks while projecting Protective Force Fields.`
+            });
+            if (other.id === `gingson`) {
+              rawProb = tIsA ? 48 : 52;
+              interactions.push({
+                title: `One-Hit Weapon vs Solid Indestructibility`,
+                body: `Gingson's Deadly Weapons claim one-hit kills unless the target is untouchable, clashing directly with Titran's impenetrable metal body and Banishment.`
+              });
+            } else if (other.id === `gigamonit`) {
+              rawProb = tIsA ? 64 : 36;
+              interactions.push({
+                title: `Asteroid-Shattering Punch vs Guardian Armor`,
+                body: `Gigamonit's shockwave blows shake the battlefield at superhuman speed, yet Titran's Absolute Indestructibility and Banishment hold the line.`
+              });
+            }
+          }
+
+          // Rule 4: Syphron Adaptation vs Burst
+          if (a.id === `syphron` || b.id === `syphron`) {
+            const syIsA = a.id === `syphron`;
+            const other = syIsA ? b : a;
+            if (other.id === `gigamonit`) {
+              rawProb = syIsA ? 34 : 66;
+              interactions.push({
+                title: `One-Hit Threshold: Asteroid Punch`,
+                body: `Gigamonit Nortsar's asteroid-shattering strength can obliterate Syphron in one blow before adaptation triggers; surviving the first strike flips the fight.`
+              });
+            } else if ([`hazarillo`, `soundwaste`, `slivetireste`, `allen`].includes(other.id)) {
+              rawProb = syIsA ? Math.max(rawProb, 68) : Math.min(rawProb, 32);
+              interactions.push({
+                title: `Attritional Adaptation Dominance`,
+                body: `${other.name}'s primary attacks (${other.tags[0]}) do not guarantee an instant one-hit kill, allowing Syphron's biology and Repair Suit to adapt mid-fight.`
+              });
+            } else if (other.id === `takame_eudoki`) {
+              rawProb = syIsA ? 52 : 48;
+              interactions.push({
+                title: `One Sword Decisive Strike vs Regeneration`,
+                body: `Takame must land a clean, fatal One Sword Style strike immediately; any glancing cut lets Syphron adapt to blade trauma.`
+              });
+            }
+          }
+
+          // Rule 5: Allen Energy Absorption
+          if ((a.id === `allen` || b.id === `allen`) && a.id !== `titran` && b.id !== `titran`) {
+            const alIsA = a.id === `allen`;
+            const other = alIsA ? b : a;
+            if (other.id === `soundwaste`) {
+              rawProb = alIsA ? 76 : 24;
+              interactions.push({
+                title: `Kinetic Absorption vs 100,000 BPM Waves`,
+                body: `Allen can absorb kinetic and thermal energy from Soundwaste's 16 speakers, though carelessness during an initial acoustic barrage can stagger him.`
+              });
+            } else if (other.id === `alkefor`) {
+              rawProb = alIsA ? 42 : 58;
+              interactions.push({
+                title: `Chess Time Strategy vs Raw Energy`,
+                body: `Allen's energy absorption handles raw blasts, yet Alkefor's 3,000-year Chess Sorcery, foresight, and time manipulation outmaneuver Allen's careless approach.`
+              });
+            }
+          }
+
+          // Rule 6: Gigamonit Danger Sense vs Stealth (Don Claire / Takame)
+          if (a.id === `gigamonit` || b.id === `gigamonit`) {
+            const gIsA = a.id === `gigamonit`;
+            const other = gIsA ? b : a;
+            if (other.id === `don_claire` || other.id === `takame_eudoki`) {
+              interactions.push({
+                title: `Forehead Danger Sense vs Concealment`,
+                body: `Gigamonit's Danger Sense eye detects incoming strikes through ${other.id === `don_claire` ? `Hide and Seek` : `Indestructible Smoke`} and never misses a locked target.`
+              });
+            }
+          }
+
+          // Rule 7: Takame Indestructible Smoke vs Slivetireste X-Ray
+          if (pairKey === `slivetireste::takame_eudoki`) {
+            const takIsA = a.id === `takame_eudoki`;
+            rawProb = takIsA ? 74 : 26;
+            interactions.push({
+              title: `X-Ray Helmet vs Smoke Concealment`,
+              body: `Slivetireste tracks Takame inside smoke clouds using X-Ray vision, yet Takame's One Sword Style and flight overpower Holo-Mapping traps.`
+            });
+          }
+
+          // Rule 8: Soundwaste vs Don Claire / Slivetireste / Hazarillo
+          if (a.id === `soundwaste` || b.id === `soundwaste`) {
+            const swIsA = a.id === `soundwaste`;
+            const other = swIsA ? b : a;
+            if (other.id === `hazarillo`) {
+              rawProb = swIsA ? 60 : 40;
+              interactions.push({
+                title: `Sound Flight vs Ground Rolling`,
+                body: `Soundwaste stays airborne via foot-speaker propulsion, avoiding Hazarillo's corrosive punches while wearing down his tough hide with 100,000 BPM shockwaves.`
+              });
+            } else if (other.id === `slivetireste`) {
+              rawProb = swIsA ? 65 : 35;
+              interactions.push({
+                title: `Acoustic Concussion vs Indestructible Suit`,
+                body: `While Slivetireste's costume resists cutting and acid, 100,000 BPM acoustic concussions rattle the unpowered human inside unless electric traps disable speakers early.`
+              });
+            }
+          }
+        }
+
+        // Guarantee at least 2 meaningful interaction bullets
+        if (interactions.length < 2) {
+          interactions.push({
+            title: `${a.tags[0]} vs ${b.tags[0]}`,
+            body: `${a.name} presses with ${a.tags[0]} (${a.stats.offense} OFF), contesting ${b.name}'s ${b.tags[1]} (${b.stats.defense} DEF).`
+          });
+        }
+        if (interactions.length < 2) {
+          interactions.push({
+            title: `Tactical Edge & Vulnerability Check`,
+            body: `${a.stats.tactics >= b.stats.tactics ? a.name : b.name} holds the higher tactical read (${Math.max(a.stats.tactics, b.stats.tactics)} vs ${Math.min(a.stats.tactics, b.stats.tactics)}), targeting the opponent's documented weakness.`
+          });
+        }
+
+        probA = Math.max(6, Math.min(94, Math.round(rawProb)));
+        if (!decisiveFactor) {
+          const fav = probA >= 50 ? a : b;
+          const dog = probA >= 50 ? b : a;
+          decisiveFactor = `${fav.name}'s ${fav.tags[0]} and ${fav.stats.hax >= dog.stats.hax ? `superior hax ceiling` : `combat scaling`} overcome ${dog.name}'s ${dog.tags[0]} over sustained exchanges.`;
+        }
+      }
+
+      return { loreConnection, interactions, probA, specialVerdict, decisiveFactor };
+    }
+
+    function renderDossier(containerId, fighter, isCyan) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      const colorVar = isCyan ? `--secondary` : `--primary`;
+      const chipClass = isCyan ? `is-cyan` : `is-pink`;
+      const listClass = isCyan ? `is-cyan` : `is-pink`;
+
+      el.innerHTML = `
+        <div class="fighter-card-top">
+          <div class="sigil-box">${buildSigilSVG(fighter.sigil, colorVar)}</div>
+          <div class="fighter-meta">
+            <span class="mono-label">${fighter.species}</span>
+            <h3>${fighter.name}</h3>
+            <div class="fighter-alias">${fighter.title}</div>
+            <div class="tag-row">
+              ${fighter.tags.map(t => `<span class="tag-chip ${chipClass}">${t}</span>`).join(``)}
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="mono-label" style="margin-bottom: var(--space-xs);">Canon Abilities &amp; Gear</div>
+          <ul class="ability-list ${listClass}">
+            ${fighter.abilities.map(ab => `<li>${ab}</li>`).join(``)}
+          </ul>
+        </div>
+        <div class="weakness-box">
+          <div class="mono-label" style="margin-bottom: var(--space-xs); color: var(--tertiary);">Documented Vulnerability &amp; Lore</div>
+          <p>${fighter.weakness} ${fighter.loreNote}</p>
+        </div>
+      `;
+    }
+
+    function renderAttributeChart(a, b) {
+      const svg = document.getElementById(`attribute-chart`);
+      if (!svg) return;
+
+      const legA = document.getElementById(`chart-legend-a`);
+      const legB = document.getElementById(`chart-legend-b`);
+      if (legA) legA.textContent = a.name;
+      if (legB) legB.textContent = b.name;
+
+      const metrics = [
+        { key: `offense`, label: `OFFENSE` },
+        { key: `defense`, label: `DURABILITY` },
+        { key: `tactics`, label: `TACTICS / IQ` },
+        { key: `hax`, label: `HAX / BYPASS` },
+        { key: `mobility`, label: `MOBILITY` }
+      ];
+
+      const padL = 104;
+      const padR = 54;
+      const padT = 26;
+      const padB = 34;
+      const w = 540 - padL - padR;
+      const h = 260 - padT - padB;
+      const stepX = w / (metrics.length - 1);
+
+      let gridHtml = ``;
+      [25, 50, 75, 100].forEach(val => {
+        const y = padT + h - (val / 100) * h;
+        gridHtml += `<line x1="${padL}" y1="${y}" x2="${padL + w}" y2="${y}" stroke="var(--outline-variant)" stroke-width="1"/>`;
+        gridHtml += `<text x="${padL - 10}" y="${y + 4}" text-anchor="end" fill="var(--on-surface-variant)" font-family="Space Mono, monospace" font-size="11">${val}</text>`;
+      });
+
+      metrics.forEach((m, idx) => {
+        const x = padL + idx * stepX;
+        gridHtml += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + h}" stroke="var(--outline-variant)" stroke-width="1" stroke-dasharray="3 3"/>`;
+        gridHtml += `<text x="${x}" y="${padT + h + 20}" text-anchor="middle" fill="var(--on-surface-variant)" font-family="Space Mono, monospace" font-size="10.5">${m.label}</text>`;
+      });
+
+      const ptsA = metrics.map((m, i) => `${padL + i * stepX},${padT + h - (a.stats[m.key] / 100) * h}`).join(` `);
+      const ptsB = metrics.map((m, i) => `${padL + i * stepX},${padT + h - (b.stats[m.key] / 100) * h}`).join(` `);
+
+      const dotsA = metrics.map((m, i) => {
+        const x = padL + i * stepX;
+        const y = padT + h - (a.stats[m.key] / 100) * h;
+        return `<circle cx="${x}" cy="${y}" r="3.5" fill="var(--data-1)"/>`;
+      }).join(``);
+
+      const dotsB = metrics.map((m, i) => {
+        const x = padL + i * stepX;
+        const y = padT + h - (b.stats[m.key] / 100) * h;
+        return `<circle cx="${x}" cy="${y}" r="3.5" fill="var(--data-2)"/>`;
+      }).join(``);
+
+      const endAY = padT + h - (a.stats.mobility / 100) * h;
+      const endBY = padT + h - (b.stats.mobility / 100) * h;
+      const labelAY = Math.abs(endAY - endBY) < 14 ? endAY - 8 : endAY + 4;
+      const labelBY = Math.abs(endAY - endBY) < 14 ? endBY + 11 : endBY + 4;
+
+      svg.innerHTML = `
+        <line x1="${padL}" y1="${padT + h}" x2="${padL + w}" y2="${padT + h}" stroke="var(--outline)" stroke-width="1.5"/>
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + h}" stroke="var(--outline)" stroke-width="1.5"/>
+        ${gridHtml}
+        <polyline class="series-key-a" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${ptsA}"/>
+        <polyline class="series-key-b" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${ptsB}"/>
+        ${dotsA}
+        ${dotsB}
+        <text x="${padL + w + 8}" y="${labelAY}" fill="var(--data-1)" font-family="Space Mono, monospace" font-size="11">${a.shortLabel}</text>
+        <text x="${padL + w + 8}" y="${labelBY}" fill="var(--data-2)" font-family="Space Mono, monospace" font-size="11">${b.shortLabel}</text>
+      `;
+    }
+
+    function renderMatchupDynamics(analysis) {
+      const loreSlot = document.getElementById(`lore-connection-slot`);
+      const counterSlot = document.getElementById(`counter-interactions`);
+      if (loreSlot) {
+        if (analysis.loreConnection) {
+          loreSlot.innerHTML = `
+            <div class="lore-callout">
+              <div class="counter-title">${analysis.loreConnection.title}</div>
+              <p>${analysis.loreConnection.body}</p>
+            </div>
+          `;
+        } else {
+          loreSlot.innerHTML = ``;
+        }
+      }
+      if (counterSlot) {
+        counterSlot.innerHTML = analysis.interactions.map(item => `
+          <div class="counter-item">
+            <div class="counter-title">${item.title}</div>
+            <p>${item.body}</p>
+          </div>
+        `).join(``);
+      }
+    }
+
+    function generateBattlePhases(a, b, analysis, winnerSide) {
+      const winner = winnerSide === `A` ? a : b;
+      const loser = winnerSide === `A` ? b : a;
+      const probWinner = winnerSide === `A` ? analysis.probA : (100 - analysis.probA);
+
+      // Phase 1: Opening Read
+      let p1Title = `Opening Read & Range Setting`;
+      let p1Body = `${a.name} initiates with ${a.tags[0]}, probing ${b.name}'s perimeter while ${b.name} responds through ${b.tags[0]}.`;
+      let p1Lead = a.stats.tactics >= b.stats.tactics ? `A` : `B`;
+
+      if (a.id === `alkefor` && b.id === `titran` || a.id === `titran` && b.id === `alkefor`) {
+        p1Title = `Royal Recognition Protocol`;
+        p1Body = `Titran registers Alkefor—the only sovereign whose orders the 2,000-foot Celestial Guardian accepts—halting all hostile force fields immediately.`;
+        p1Lead = a.id === `alkefor` ? `A` : `B`;
+      } else if (a.id === `don_claire` || b.id === `don_claire`) {
+        const dc = a.id === `don_claire` ? a : b;
+        const opp = a.id === `don_claire` ? b : a;
+        p1Body = `Don Claire triggers Blend and Hide and Seek to vanish from normal awareness, reaching into Bag Lubeg for dual Mystical Guns—while ${opp.name} relies on ${opp.tags[0]} to read the opening threat.`;
+      } else if (a.id === `slivetireste` || b.id === `slivetireste`) {
+        const sliv = a.id === `slivetireste` ? a : b;
+        const opp = a.id === `slivetireste` ? b : a;
+        p1Body = `Slivetireste sweeps the terrain with his X-Ray Helmet and leg-wrist Danger Sense microwaves, pre-arming Holo-Mapping traps as ${opp.name} pressures with ${opp.tags[0]}.`;
+      }
+
+      // Phase 2: Escalation
+      let p2Title = `Signature Escalation`;
+      let p2Body = `${b.name} escalates the clash: ${b.abilities[0]} In response, ${a.name} answers: ${a.abilities[0]}`;
+      let p2Lead = b.stats.offense >= a.stats.offense ? `B` : `A`;
+
+      if (a.id === `gingson` || b.id === `gingson`) {
+        const g = a.id === `gingson` ? a : b;
+        const opp = a.id === `gingson` ? b : a;
+        p2Body = `Gingson activates his unremovable wristwatch at 1,000 gambles per second, cycling protection fields, healing bursts, and coin throws while ${opp.name} pushes back with ${opp.tags[0]}.`;
+      } else if (a.id === `soundwaste` || b.id === `soundwaste`) {
+        const opp = a.id === `soundwaste` ? b : a;
+        p2Body = `Soundwaste lifts off on foot-mounted sound blasts and unleashes 100,000 BPM shockwaves across 16 distributed speakers as ${opp.name} maneuvers through the acoustic wall.`;
+      } else if (a.id === `takame_eudoki` || b.id === `takame_eudoki`) {
+        const opp = a.id === `takame_eudoki` ? b : a;
+        p2Body = `Takame floods the arena with indestructible smoke—launching solidified smoke blades from midair—while ${opp.name} answers via ${opp.tags[0]}.`;
+      }
+
+      // Phase 3: Turning Point
+      let p3Title = `Turning Point & Counter Trigger`;
+      let p3Body = analysis.interactions[0] ? analysis.interactions[0].body : `${winner.name} isolates ${loser.name}'s vulnerability: ${loser.weakness}`;
+      let p3Lead = winnerSide;
+
+      // Phase 4: Climax & Finish
+      let p4Title = analysis.specialVerdict ? `Protocol Resolution` : `Decisive Climax`;
+      let p4Body = ``;
+      if (analysis.specialVerdict) {
+        p4Body = `With Titran bound by 2,000 years of absolute loyalty to Alkefor, combat ceases under Mokban royal authority without shattering the Oval of the Temporal Doom.`;
+      } else if (winner.id === `anti_zero`) {
+        p4Body = `Out of pure curiosity, Anti-Zero simply bypasses the physical and causal rules sustaining ${loser.name}'s defense, leaving ${loser.name} unable to impose any damage or constraint.`;
+      } else if (winner.id === `allen`) {
+        p4Body = `Allen absorbs the brunt of ${loser.name}'s remaining output and delivers a non-lethal superheated detonation, neutralizing ${loser.name} in line with his no-killing code.`;
+      } else if (winner.id === `syphron`) {
+        p4Body = `Having survived ${loser.name}'s strongest assault, Syphron's Mechanical Repair Suit seals his wounds as his biology adapts completely—overwhelming an exhausted ${loser.name} with morphed melee limbs.`;
+      } else if (winner.id === `gingson`) {
+        p4Body = `Rolling Untouchability alongside a single-use Deadly Weapon, Gingson closes the gap and lands a one-hit lethal strike before ${loser.name} can recover.`;
+      } else {
+        p4Body = `${winner.name} capitalizes on ${winner.tags[0]} and exploits ${loser.name}'s documented limitation, sealing a lore-backed victory (${probWinner}% projected odds).`;
+      }
+
+      // Compute momentum series (-100 favors B, +100 favors A; display 0..100 where 50 is even, >50 Corner A lead, <50 Corner B lead)
+      const signW = winnerSide === `A` ? 1 : -1;
+      const m1 = p1Lead === `A` ? 58 : 42;
+      const m2 = p2Lead === `A` ? 64 : 36;
+      const m3 = 50 + signW * 24;
+      const m4 = 50 + signW * Math.min(44, Math.round(Math.abs(analysis.probA - 50) + 18));
+
+      return {
+        phases: [
+          { num: `Phase 01`, title: p1Title, body: p1Body, lead: p1Lead },
+          { num: `Phase 02`, title: p2Title, body: p2Body, lead: p2Lead },
+          { num: `Phase 03`, title: p3Title, body: p3Body, lead: p3Lead },
+          { num: `Phase 04`, title: p4Title, body: p4Body, lead: winnerSide }
+        ],
+        momentum: [50, m1, m2, m3, m4]
+      };
+    }
+
+    function renderMomentumChart(a, b, momentum) {
+      const svg = document.getElementById(`momentum-chart`);
+      if (!svg) return;
+
+      const labels = [`START`, `01 OPEN`, `02 ESCAL`, `03 TURN`, `04 END`];
+      const padL = 64;
+      const padR = 24;
+      const padT = 26;
+      const padB = 34;
+      const w = 420 - padL - padR;
+      const h = 260 - padT - padB;
+      const stepX = w / (labels.length - 1);
+
+      let grid = ``;
+      [0, 50, 100].forEach(val => {
+        const y = padT + h - (val / 100) * h;
+        const txt = val === 100 ? a.shortLabel : val === 0 ? b.shortLabel : `EVEN`;
+        const col = val === 100 ? `var(--data-1)` : val === 0 ? `var(--data-2)` : `var(--on-surface-variant)`;
+        grid += `<line x1="${padL}" y1="${y}" x2="${padL + w}" y2="${y}" stroke="${val === 50 ? `var(--outline)` : `var(--outline-variant)`}" stroke-width="1" ${val === 50 ? `stroke-dasharray="4 4"` : ``}/>`;
+        grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="${col}" font-family="Space Mono, monospace" font-size="10">${txt}</text>`;
+      });
+
+      labels.forEach((lbl, i) => {
+        const x = padL + i * stepX;
+        grid += `<text x="${x}" y="${padT + h + 20}" text-anchor="middle" fill="var(--on-surface-variant)" font-family="Space Mono, monospace" font-size="10">${lbl}</text>`;
+      });
+
+      const pts = momentum.map((val, i) => `${padL + i * stepX},${padT + h - (val / 100) * h}`).join(` `);
+      const finalSideA = momentum[momentum.length - 1] >= 50;
+      const lineClass = finalSideA ? `series-key-a` : `series-key-b`;
+      const dotColor = finalSideA ? `var(--data-1)` : `var(--data-2)`;
+
+      const dots = momentum.map((val, i) => {
+        const x = padL + i * stepX;
+        const y = padT + h - (val / 100) * h;
+        return `<circle cx="${x}" cy="${y}" r="4" fill="${dotColor}"/>`;
+      }).join(``);
+
+      svg.innerHTML = `
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + h}" stroke="var(--outline)" stroke-width="1.5"/>
+        ${grid}
+        <polyline class="${lineClass}" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/>
+        ${dots}
+      `;
+    }
+
+    function clearPhaseTimers() {
+      phaseTimers.forEach(id => clearTimeout(id));
+      phaseTimers = [];
+    }
+
+    function runFightSimulation(logMatch) {
+      clearPhaseTimers();
+      const a = getFighter(appState.fighterAId);
+      const b = getFighter(appState.fighterBId);
+      const analysis = analyzeMatchup(a, b);
+
+      // Roll weighted outcome based on lore win probability
+      const roll = Math.random() * 100;
+      const winnerSide = analysis.specialVerdict
+        ? (a.id === `alkefor` ? `A` : `B`)
+        : (roll < analysis.probA ? `A` : `B`);
+
+      const winner = winnerSide === `A` ? a : b;
+      const loser = winnerSide === `A` ? b : a;
+      const probB = 100 - analysis.probA;
+
+      const sim = generateBattlePhases(a, b, analysis, winnerSide);
+
+      // Update Verdict Card
+      const vCard = document.getElementById(`verdict-card`);
+      if (vCard) {
+        vCard.classList.toggle(`is-cyan`, winnerSide === `B`);
+      }
+
+      const vTag = document.getElementById(`verdict-tag`);
+      const vWin = document.getElementById(`verdict-winner`);
+      const vSum = document.getElementById(`verdict-summary`);
+      const vCond = document.getElementById(`verdict-win-condition`);
+      const pLabA = document.getElementById(`prob-label-a`);
+      const pLabB = document.getElementById(`prob-label-b`);
+      const pFillA = document.getElementById(`prob-fill-a`);
+      const pFillB = document.getElementById(`prob-fill-b`);
+      const dFactor = document.getElementById(`decisive-factor-box`);
+
+      if (vTag) vTag.textContent = analysis.specialVerdict ? `Special Canon Resolution` : `Simulated Lore Outcome`;
+      if (vWin) {
+        vWin.textContent = analysis.specialVerdict || `${winner.name} Defeats ${loser.name}`;
+        vWin.className = `verdict-winner-name ${winnerSide === `A` ? `neon-text` : `cyan-text`}`;
+      }
+      if (vSum) vSum.textContent = sim.phases[3].body;
+      if (vCond) vCond.textContent = `${loser.name}'s Path to Victory: Exploit "${loser.id === a.id ? b.weakness : a.weakness}"`;
+      if (pLabA) pLabA.textContent = `${a.name} ${analysis.probA}%`;
+      if (pLabB) pLabB.textContent = `${b.name} ${probB}%`;
+      if (pFillA) pFillA.style.width = `${analysis.probA}%`;
+      if (pFillB) pFillB.style.width = `${probB}%`;
+      if (dFactor) dFactor.innerHTML = `<div class="mono-label" style="margin-bottom: var(--space-xs); color: var(--tertiary);">Decisive Lore Factor</div><p>${analysis.decisiveFactor}</p>`;
+
+      renderMomentumChart(a, b, sim.momentum);
+
+      // Render 4 phases
+      const timeline = document.getElementById(`phase-timeline`);
+      const phaseStatus = document.getElementById(`sim-phase-status`);
+      const reduced = window.matchMedia(`(prefers-reduced-motion: reduce)`).matches;
+      const instant = appState.fastMode || reduced;
+
+      if (timeline) {
+        timeline.innerHTML = sim.phases.map((p, idx) => `
+          <div class="phase-card ${p.lead === `A` ? `is-a` : p.lead === `B` ? `is-b` : `is-even`} ${instant ? `` : `is-hidden`}" id="sim-phase-${idx}">
+            <div class="phase-header">
+              <span class="phase-num">${p.num} // ${p.title}</span>
+              <span class="tag-chip ${p.lead === `A` ? `is-pink` : `is-cyan`}">${p.lead === `A` ? a.shortLabel : b.shortLabel} Edge</span>
+            </div>
+            <p>${p.body}</p>
+          </div>
+        `).join(``);
+
+        if (instant) {
+          if (phaseStatus) phaseStatus.textContent = `4 / 4 Phases Resolved`;
+        } else {
+          if (phaseStatus) phaseStatus.textContent = `Simulating…`;
+          sim.phases.forEach((_, idx) => {
+            const tId = setTimeout(() => {
+              const card = document.getElementById(`sim-phase-${idx}`);
+              if (card) card.classList.remove(`is-hidden`);
+              if (phaseStatus) phaseStatus.textContent = idx === 3 ? `4 / 4 Phases Resolved` : `Phase ${idx + 1} / 4`;
+            }, idx * 240);
+            phaseTimers.push(tId);
+          });
+        }
+      }
+
+      if (logMatch && a.id !== b.id) {
+        recordBattleResult(a, b, winner, loser, analysis.probA);
+      }
+    }
+
+    function refreshBattlefield(logMatch) {
+      const a = getFighter(appState.fighterAId);
+      const b = getFighter(appState.fighterBId);
+      const analysis = analyzeMatchup(a, b);
+      renderDossier(`dossier-a`, a, false);
+      renderDossier(`dossier-b`, b, true);
+      renderAttributeChart(a, b);
+      renderMatchupDynamics(analysis);
+      runFightSimulation(logMatch);
+    }
+
+    function recordBattleResult(a, b, winner, loser, probA) {
+      if (!appState.records[winner.id]) appState.records[winner.id] = { wins: 0, losses: 0 };
+      if (!appState.records[loser.id]) appState.records[loser.id] = { wins: 0, losses: 0 };
+      appState.records[winner.id].wins += 1;
+      appState.records[loser.id].losses += 1;
+
+      appState.history.unshift({
+        idA: a.id,
+        idB: b.id,
+        nameA: a.name,
+        nameB: b.name,
+        winnerId: winner.id,
+        winnerName: winner.name,
+        probA: probA,
+        timestamp: new Date().toLocaleTimeString([], { hour: `2-digit`, minute: `2-digit` })
+      });
+
+      if (appState.history.length > 25) {
+        appState.history = appState.history.slice(0, 25);
+      }
+
+      renderTelemetry();
+      savePersistedState();
+    }
+
+    function renderTelemetry() {
+      const statLogged = document.getElementById(`stat-matches-logged`);
+      if (statLogged) statLogged.textContent = String(appState.history.length);
+
+      const lbContainer = document.getElementById(`leaderboard-container`);
+      const histContainer = document.getElementById(`history-container`);
+
+      if (lbContainer) {
+        const rows = COMBATANTS.map(c => {
+          const rec = appState.records[c.id] || { wins: 0, losses: 0 };
+          const total = rec.wins + rec.losses;
+          const pct = total > 0 ? Math.round((rec.wins / total) * 100) : 0;
+          return { id: c.id, name: c.name, wins: rec.wins, losses: rec.losses, pct, total };
+        }).filter(r => r.total > 0).sort((x, y) => y.wins - x.wins || y.pct - x.pct);
+
+        if (rows.length === 0) {
+          lbContainer.innerHTML = `
+            <div class="empty-state">
+              <div class="mono-label">Standings Empty</div>
+              <p>No simulated clashes logged yet. Spin the wheels or click Simulate Clash Again to populate the Warvel leaderboard.</p>
+            </div>
+          `;
+        } else {
+          lbContainer.innerHTML = `
+            <div class="data-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Combatant</th>
+                    <th class="num">W</th>
+                    <th class="num">L</th>
+                    <th class="num">Win %</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows.map(r => `
+                    <tr class="${r.id === appState.fighterAId || r.id === appState.fighterBId ? `is-highlighted` : ``}">
+                      <td>${r.name}</td>
+                      <td class="num">${r.wins}</td>
+                      <td class="num">${r.losses}</td>
+                      <td class="num">${r.pct}%</td>
+                    </tr>
+                  `).join(``)}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+      }
+
+      if (histContainer) {
+        if (appState.history.length === 0) {
+          histContainer.innerHTML = `
+            <div class="empty-state">
+              <div class="mono-label">Match Feed Empty</div>
+              <p>Completed duels appear here. Click any logged entry to reload that pairing into the wheels.</p>
+            </div>
+          `;
+        } else {
+          histContainer.innerHTML = `
+            <div class="history-feed">
+              ${appState.history.slice(0, 8).map(h => `
+                <button type="button" class="history-entry" onclick="loadPreset('${h.idA}', '${h.idB}')">
+                  <span><strong>${h.nameA}</strong> vs <strong>${h.nameB}</strong></span>
+                  <span class="mono-label ${h.winnerId === h.idA ? `neon-text` : `cyan-text`}">${h.winnerName} W · ${h.timestamp}</span>
+                </button>
+              `).join(``)}
+            </div>
+          `;
+        }
+      }
+    }
+
+    function filterRoster(cat) {
+      appState.filterCategory = cat;
+      document.querySelectorAll(`[data-filter]`).forEach(btn => {
+        btn.setAttribute(`aria-pressed`, String(btn.dataset.filter === cat));
+      });
+      renderRosterArchive();
+    }
+
+    function renderRosterArchive() {
+      const grid = document.getElementById(`roster-grid`);
+      if (grid) {
+        const list = appState.filterCategory === `all`
+          ? COMBATANTS
+          : COMBATANTS.filter(c => c.category === appState.filterCategory);
+
+        grid.innerHTML = list.map(c => `
+          <article class="roster-card">
+            <div style="display: flex; gap: var(--space-sm); align-items: center;">
+              <div class="sigil-box" style="width: 48px; height: 48px;">${buildSigilSVG(c.sigil, `--secondary`)}</div>
+              <div>
+                <h3>${c.name}</h3>
+                <div class="mono-label">${c.title}</div>
+              </div>
+            </div>
+            <div class="tag-row">
+              ${c.tags.map(t => `<span class="tag-chip">${t}</span>`).join(``)}
+            </div>
+            <p style="font-size: var(--body-size); color: var(--on-surface-variant);">${c.abilities[0]}</p>
+            <div class="roster-card-actions">
+              <button type="button" class="btn-neon" onclick="manualSelect('A', '${c.id}')">Set Corner A</button>
+              <button type="button" class="btn-cyan" onclick="manualSelect('B', '${c.id}')">Set Corner B</button>
+            </div>
+          </article>
+        `).join(``);
+      }
+
+      const unpGrid = document.getElementById(`unprofiled-grid`);
+      if (unpGrid) {
+        unpGrid.innerHTML = UNPROFILED_ROSTER.map(u => `
+          <div class="unprofiled-card">
+            <div class="mono-label" style="color: var(--tertiary);">${u.status}</div>
+            <h3>${u.name}</h3>
+            <p style="color: var(--on-surface-variant);">${u.note}</p>
+          </div>
+        `).join(``);
+      }
+    }
+
+    function exportMatchHistory() {
+      const header = `Fighter A,Fighter B,Winner,Corner A Odds %,Timestamp`;
+      const lines = appState.history.map(h =>
+        `"${h.nameA}","${h.nameB}","${h.winnerName}",${h.probA},"${h.timestamp}"`
+      );
+      const csv = [header].concat(lines).join(`\n`);
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content: csv,
+          contentType: `text/csv`,
+          encoding: `UTF-8`,
+          filename: `warvel_battle_log.csv`
+        });
+      } else {
+        const status = document.getElementById(`spin-status`);
+        if (status) status.textContent = `CSV prepared (${appState.history.length} matches) — download available in Notebook host.`;
+      }
+    }
+
+    function resetMatchHistory(btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.textContent = `Confirm Reset`;
+        setTimeout(() => {
+          if (btn.dataset.armed === `true`) {
+            btn.dataset.armed = `false`;
+            btn.textContent = `Reset Log`;
+          }
+        }, 3500);
+        return;
+      }
+      btn.dataset.armed = `false`;
+      btn.textContent = `Reset Log`;
+      appState.history = [];
+      appState.records = {};
+      renderTelemetry();
+      savePersistedState();
+    }
+
+    async function savePersistedState() {
+      if (!window.notebookAppApi || typeof window.notebookAppApi.setAppState !== `function`) return;
+      try {
+        await window.notebookAppApi.setAppState({
+          fighterAId: appState.fighterAId,
+          fighterBId: appState.fighterBId,
+          allowMirror: appState.allowMirror,
+          fastMode: appState.fastMode,
+          history: appState.history,
+          records: appState.records
+        });
+      } catch (_) {
+        // Ignore persistence errors in standalone preview
+      }
+    }
+
+    async function initApp() {
+      populateSelects();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved) {
+            if (saved.fighterAId && COMBATANTS.some(c => c.id === saved.fighterAId)) {
+              appState.fighterAId = saved.fighterAId;
+            }
+            if (saved.fighterBId && COMBATANTS.some(c => c.id === saved.fighterBId)) {
+              appState.fighterBId = saved.fighterBId;
+            }
+            if (typeof saved.allowMirror === `boolean`) {
+              appState.allowMirror = saved.allowMirror;
+              const mBtn = document.getElementById(`btn-mirror-toggle`);
+              if (mBtn) {
+                mBtn.setAttribute(`aria-pressed`, String(appState.allowMirror));
+                mBtn.textContent = `Allow Mirror: ${appState.allowMirror ? `On` : `Off`}`;
+              }
+            }
+            if (typeof saved.fastMode === `boolean`) {
+              appState.fastMode = saved.fastMode;
+              const fBtn = document.getElementById(`btn-fast-toggle`);
+              if (fBtn) {
+                fBtn.setAttribute(`aria-pressed`, String(appState.fastMode));
+                fBtn.textContent = `Instant Resolve: ${appState.fastMode ? `On` : `Off`}`;
+              }
+            }
+            if (Array.isArray(saved.history)) appState.history = saved.history;
+            if (saved.records && typeof saved.records === `object`) appState.records = saved.records;
+          }
+        } catch (_) {
+          // Proceed with defaults
+        }
+      }
+
+      appState.angleA = targetAngleForIndex(getIndexById(appState.fighterAId), COMBATANTS.length);
+      appState.angleB = targetAngleForIndex(getIndexById(appState.fighterBId), COMBATANTS.length);
+
+      renderWheels();
+      renderRosterArchive();
+      renderTelemetry();
+      refreshBattlefield(false);
+
+      window.addEventListener(`resize`, function () {
+        if (!appState.spinningA && !appState.spinningB) renderWheels();
+      });
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    initApp();
+  </script>
+ </body>
+</html>
