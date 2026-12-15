@@ -21,6 +21,8 @@ interface UltimateCutsceneState {
   aura: string;
 }
 
+type AttackKind = 'punch' | 'kick' | 'slash' | 'cast' | 'ult';
+
 interface FighterRig {
   side: 'A' | 'B';
   homeX: number;
@@ -60,6 +62,12 @@ interface FighterRig {
   ultCharge: number;
   basicStack: number;
   chargedEvery: number;
+  attackTimer: number;
+  attackDur: number;
+  attackKind: AttackKind;
+  hitTimer: number;
+  koProgress: number;
+  stride: number;
 }
 
 interface Particle {
@@ -205,6 +213,8 @@ const ATTACKER_SELF_TAGS = new Set([
   'CHECKMATE',
   'AUTHORITY',
 ]);
+
+const lerpN = (a: number, b: number, t: number) => a + (b - a) * t;
 
 function drawCanvasSigil(
   ctx: CanvasRenderingContext2D,
@@ -466,6 +476,12 @@ export function AnimatedFightStage({
         ultCharge: 0,
         basicStack: 0,
         chargedEvery: f.chargedEvery || 2,
+        attackTimer: 0,
+        attackDur: 0.4,
+        attackKind: 'punch',
+        hitTimer: 0,
+        koProgress: 0,
+        stride: 0,
       };
     };
 
@@ -1210,6 +1226,7 @@ export function AnimatedFightStage({
         ev.damagePct === 0 || ev.statusTag === 'UNTOUCHABLE' || ev.statusTag === 'FORCE IMMUNE';
       if (!negated) {
         defRig.flash = 1;
+        defRig.hitTimer = 1;
         defRig.vx = dir * (isFinisher ? 11 : ev.isCrit ? 7 : 4);
         defRig.vy = defRig.isBanished ? -10 : isFinisher ? -6 : ev.isCrit ? -4 : -2;
         defRig.tilt = dir * (ev.isCrit ? 0.42 : 0.2);
@@ -1455,6 +1472,19 @@ export function AnimatedFightStage({
           const atkFighter = isA ? teamA[atkIdx] : teamB[atkIdx];
           const defFighter = isA ? teamB[defIdx] : teamA[defIdx];
 
+          // Pick a fighting animation for this attack
+          {
+            const slot = nextEv.abilitySlot;
+            let kind: AttackKind;
+            if (nextEv.isUltimate || slot === 'ultimate') kind = 'ult';
+            else if (slot === 'charged') kind = eventCursor % 2 === 0 ? 'slash' : 'kick';
+            else if (atkFighter.role === 'ranged' || atkFighter.role === 'freedom') kind = 'cast';
+            else kind = eventCursor % 3 === 2 ? 'kick' : 'punch';
+            atkRig.attackKind = kind;
+            atkRig.attackDur = kind === 'ult' ? 0.8 : kind === 'slash' ? 0.52 : 0.4;
+            atkRig.attackTimer = 1;
+          }
+
           if (nextEv.isUltimate && cutsceneShownForIdx !== eventCursor && !reducedMotion) {
             cutsceneShownForIdx = eventCursor;
             cutsceneTimer = speedRef.current === 2 ? 0.68 : 1.15;
@@ -1570,6 +1600,12 @@ export function AnimatedFightStage({
           rig.mimicColor = undefined;
         }
         rig.orbitPhase += dtRaw * (fighter.stats.mobility * 0.032);
+        if (rig.attackTimer > 0) rig.attackTimer = Math.max(0, rig.attackTimer - simDt / rig.attackDur);
+        rig.hitTimer = Math.max(0, rig.hitTimer - simDt * 2.6);
+        const koTarget = rig.hp <= 0 && !rig.isBanished ? 1 : 0;
+        rig.koProgress += (koTarget - rig.koProgress) * Math.min(1, dtRaw * (koTarget ? 7 : 4));
+        const moving = rig.dashTimer > 0 || Math.abs(rig.vx) > 1.2;
+        rig.stride += dtRaw * (moving ? 16 : 0);
       };
 
       teamA.forEach((f, i) => updateRig(rigsA[i], f));
@@ -1770,6 +1806,391 @@ export function AnimatedFightStage({
         ctx.restore();
       });
 
+
+      // ---- Humanoid fighter rig -------------------------------------------------
+      const shade = (hex: string, amt: number) => {
+        const m = /^#([0-9a-f]{6})$/i.exec(hex);
+        if (!m) return hex;
+        const n = parseInt(m[1], 16);
+        const f = (c: number) => Math.max(0, Math.min(255, Math.round(c * (1 + amt))));
+        const r = f((n >> 16) & 255);
+        const g = f((n >> 8) & 255);
+        const b = f(n & 255);
+        return `rgb(${r},${g},${b})`;
+      };
+      const smooth = (a: number, b: number, t: number) => {
+        const x = Math.max(0, Math.min(1, (t - a) / (b - a)));
+        return x * x * (3 - 2 * x);
+      };
+      // 2-bone IK: returns elbow/knee position for a limb reaching (tx, ty)
+      const solveLimb = (
+        ax: number,
+        ay: number,
+        tx: number,
+        ty: number,
+        l1: number,
+        l2: number,
+        bend: number
+      ) => {
+        let dx = tx - ax;
+        let dy = ty - ay;
+        let d = Math.hypot(dx, dy) || 0.001;
+        const maxD = l1 + l2 - 0.02;
+        if (d > maxD) {
+          dx *= maxD / d;
+          dy *= maxD / d;
+          d = maxD;
+        }
+        const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+        const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+        const ux = dx / d;
+        const uy = dy / d;
+        return {
+          ex: ax + ux * a - uy * h * bend,
+          ey: ay + uy * a + ux * h * bend,
+          hx: ax + dx,
+          hy: ay + dy,
+        };
+      };
+      // strike amount over the attack: quick wind-up (negative), hit (1), recover (0)
+      const strikeAmount = (p: number) => {
+        if (p < 0.14) return -0.55 * smooth(0, 0.14, p);
+        if (p < 0.3) return -0.55 + 1.55 * smooth(0.14, 0.3, p);
+        if (p < 0.42) return 1;
+        return 1 - smooth(0.42, 0.95, p);
+      };
+
+      const drawHumanoid = (
+        fighter: Combatant,
+        rig: FighterRig,
+        u: number,
+        suit: string,
+        aura: string,
+        sigil: SigilType,
+        dir: number,
+        victory: boolean
+      ) => {
+        const t = nowSec;
+        const ph = rig.orbitPhase;
+        const breathe = Math.sin(t * 3.2 + ph);
+        const role = fighter.role;
+        const build = role === 'tank' ? 1.32 : role === 'infiltrator' ? 0.86 : role === 'dealer' ? 1.05 : 1;
+        const flashing = rig.flash > 0.2;
+        const suitC = flashing ? '#fef08a' : suit;
+        const suitBack = flashing ? '#fde68a' : shade(suit, -0.38);
+        const skin = flashing ? '#fff7cc' : '#e9d5c0';
+        const down = rig.koProgress;
+        const atkP = rig.attackTimer > 0 ? 1 - rig.attackTimer : -1;
+        const kind = rig.attackKind;
+        const a = atkP >= 0 ? strikeAmount(atkP) : 0;
+        const running = rig.dashTimer > 0;
+        const hit = rig.hitTimer;
+
+        ctx.save();
+        ctx.scale(dir * u, u);
+
+        // fall over when knocked out (pivot at the feet)
+        if (down > 0.001) {
+          ctx.translate(0, 46);
+          ctx.rotate(-down * 1.5);
+          ctx.translate(0, -46);
+        }
+
+        // ---- pose ----
+        let lean = 0.06 + breathe * 0.012;
+        let crouch = 2 + Math.sin(t * 6 + ph) * 1.2;
+        let px = 0;
+        let py = 6;
+        let fHand = { x: 21, y: -24 + breathe * 0.8 };
+        let bHand = { x: 11, y: -17 + breathe * 0.6 };
+        let fFoot = { x: 17, y: 46 };
+        let bFoot = { x: -15, y: 46 };
+        let headTilt = 0;
+        let orb = 0;
+        let blade = false;
+        let hover = 0;
+
+        if (running) {
+          lean += 0.32;
+          const sw = Math.sin(rig.stride);
+          fFoot = { x: 6 + sw * 20, y: 46 - Math.max(0, Math.cos(rig.stride)) * 12 };
+          bFoot = { x: -6 - sw * 20, y: 46 - Math.max(0, -Math.cos(rig.stride)) * 12 };
+          fHand = { x: 10 - sw * 14, y: -18 - Math.abs(sw) * 4 };
+          bHand = { x: 6 + sw * 14, y: -14 };
+          crouch += 4;
+        }
+
+        if (kind === 'punch' && atkP >= 0) {
+          lean += a * 0.24;
+          fHand = { x: 20 + a * 30, y: -24 - Math.max(0, a) * 3 };
+          bHand = { x: 14 - a * 4, y: -20 };
+          fFoot = { x: 17 + Math.max(0, a) * 12, y: 46 };
+          px += Math.max(0, a) * 4;
+        } else if (kind === 'kick' && atkP >= 0) {
+          lean -= Math.max(0, a) * 0.2;
+          const lift = Math.max(0, a);
+          fFoot = { x: 17 + lift * 30, y: 46 - lift * 50 };
+          fHand = { x: 14, y: -26 };
+          bHand = { x: 4, y: -12 - lift * 6 };
+          py -= lift * 2;
+        } else if (kind === 'slash' && atkP >= 0) {
+          blade = true;
+          const wind = smooth(0, 0.18, atkP) * (1 - smooth(0.18, 0.34, atkP));
+          const sweep = smooth(0.18, 0.36, atkP) * (1 - smooth(0.5, 0.95, atkP));
+          lean += sweep * 0.3 - wind * 0.1;
+          fHand = { x: 14 + sweep * 26 - wind * 4, y: -26 - wind * 30 + sweep * 24 };
+          bHand = { x: 10 + sweep * 20, y: -20 - wind * 28 + sweep * 18 };
+          fFoot = { x: 17 + sweep * 10, y: 46 };
+        } else if (kind === 'cast' && atkP >= 0) {
+          const push = Math.max(0, a);
+          orb = 4 + push * 7 + Math.max(0, -a) * 4;
+          fHand = { x: 22 + a * 18, y: -26 };
+          bHand = { x: 16 + a * 18, y: -22 };
+          lean += a * 0.14;
+        } else if (kind === 'ult' && atkP >= 0) {
+          const raise = smooth(0, 0.35, atkP) * (1 - smooth(0.42, 0.62, atkP));
+          const thrust = smooth(0.4, 0.55, atkP) * (1 - smooth(0.75, 1, atkP));
+          hover = raise * 9;
+          orb = 6 + raise * 6 + thrust * 12;
+          fHand = { x: 12 + thrust * 28 - raise * 4, y: -30 - raise * 32 + thrust * 30 };
+          bHand = { x: 6 + thrust * 28 - raise * 4, y: -26 - raise * 30 + thrust * 26 };
+          lean += thrust * 0.2 - raise * 0.12;
+          fFoot = { x: 17 + thrust * 8, y: 46 };
+        } else if (victory) {
+          const pump = Math.sin(t * 7) * 3;
+          fHand = { x: 12, y: -58 + pump };
+          bHand = { x: -6, y: -50 - pump };
+          lean -= 0.05;
+          hover = 3 + Math.sin(t * 4) * 2;
+        }
+
+        if (hit > 0) {
+          lean -= 0.42 * hit;
+          fHand = { x: fHand.x - 14 * hit, y: fHand.y - 6 * hit };
+          bHand = { x: bHand.x - 10 * hit, y: bHand.y + 4 * hit };
+          px -= 5 * hit;
+          headTilt = -0.4 * hit;
+        }
+
+        if (down > 0.02) {
+          fHand = { x: lerpN(fHand.x, 4, down), y: lerpN(fHand.y, 10, down) };
+          bHand = { x: lerpN(bHand.x, -6, down), y: lerpN(bHand.y, 12, down) };
+          fFoot = { x: lerpN(fFoot.x, 10, down), y: 46 };
+          bFoot = { x: lerpN(bFoot.x, -10, down), y: 46 };
+          lean = lerpN(lean, 0, down);
+        }
+
+        py += crouch * 0.5 - hover;
+        const L = { thigh: 22, shin: 21, upper: 16, fore: 15 };
+        const pelvis = { x: px, y: py };
+        const torsoLen = 27;
+        const neck = {
+          x: pelvis.x + Math.sin(lean) * torsoLen,
+          y: pelvis.y - Math.cos(lean) * torsoLen,
+        };
+        const headC = {
+          x: neck.x + Math.sin(lean + headTilt) * 10,
+          y: neck.y - Math.cos(lean + headTilt) * 10,
+        };
+        const shFront = { x: neck.x + 1.5, y: neck.y + 3 };
+        const shBack = { x: neck.x - 2.5, y: neck.y + 3 };
+        const hipFront = { x: pelvis.x + 2, y: pelvis.y + 1 };
+        const hipBack = { x: pelvis.x - 2, y: pelvis.y + 1 };
+
+        const limb = (
+          from: { x: number; y: number },
+          to: { x: number; y: number },
+          l1: number,
+          l2: number,
+          bend: number,
+          color: string,
+          w: number,
+          endColor: string,
+          endR: number
+        ) => {
+          const k = solveLimb(from.x, from.y, to.x, to.y, l1, l2, bend);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = w;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(from.x, from.y);
+          ctx.lineTo(k.ex, k.ey);
+          ctx.lineTo(k.hx, k.hy);
+          ctx.stroke();
+          ctx.fillStyle = endColor;
+          ctx.beginPath();
+          ctx.arc(k.hx, k.hy, endR, 0, Math.PI * 2);
+          ctx.fill();
+          return k;
+        };
+
+        // scarf / cloth trailing behind the neck
+        ctx.save();
+        ctx.strokeStyle = aura;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 4;
+        ctx.globalAlpha *= 0.85;
+        const wave = Math.sin(t * 9 + ph) * 3;
+        const drag = running ? 26 : 12 + Math.abs(rig.vx) * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(neck.x - 2, neck.y + 1);
+        ctx.quadraticCurveTo(neck.x - drag * 0.5, neck.y + 4 + wave, neck.x - drag, neck.y + 2 - wave);
+        ctx.stroke();
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(neck.x - 2, neck.y + 3);
+        ctx.quadraticCurveTo(neck.x - drag * 0.45, neck.y + 9 - wave, neck.x - drag * 0.85, neck.y + 10 + wave);
+        ctx.stroke();
+        ctx.restore();
+
+        // back arm + back leg
+        limb(shBack, bHand, L.upper, L.fore, 1, suitBack, 5.4 * build, shade(aura, -0.25), 3.4);
+        limb(hipBack, bFoot, L.thigh, L.shin, -1, suitBack, 6.6 * build, '#1b2420', 4.2);
+
+        // torso
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = suitC;
+        ctx.lineWidth = 14 * build;
+        ctx.beginPath();
+        ctx.moveTo(pelvis.x, pelvis.y - 2);
+        ctx.lineTo(neck.x, neck.y + 3);
+        ctx.stroke();
+        // belt
+        ctx.strokeStyle = aura;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(pelvis.x - 5.5 * build, pelvis.y - 1);
+        ctx.lineTo(pelvis.x + 5.5 * build, pelvis.y - 1.5);
+        ctx.stroke();
+        // chest emblem
+        const chest = { x: (pelvis.x + neck.x) / 2 + 1, y: (pelvis.y + neck.y) / 2 };
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.beginPath();
+        ctx.arc(chest.x, chest.y, 6.8, 0, Math.PI * 2);
+        ctx.fill();
+        drawCanvasSigil(ctx, sigil, chest.x, chest.y, 15, flashing ? '#131b18' : '#ffffff');
+
+        // role silhouettes on the shoulders
+        if (role === 'tank' || role === 'dealer') {
+          ctx.fillStyle = role === 'tank' ? shade(suitC, 0.18) : aura;
+          ctx.beginPath();
+          if (role === 'tank') {
+            ctx.arc(shFront.x + 1, shFront.y - 1, 6.6, 0, Math.PI * 2);
+          } else {
+            ctx.moveTo(shFront.x - 4, shFront.y);
+            ctx.lineTo(shFront.x + 1, shFront.y - 13);
+            ctx.lineTo(shFront.x + 6, shFront.y + 1);
+          }
+          ctx.fill();
+        }
+        if (role === 'ranged') {
+          ctx.fillStyle = '#1b2420';
+          ctx.fillRect(neck.x - 12, neck.y + 2, 6, 17);
+          ctx.fillStyle = aura;
+          ctx.fillRect(neck.x - 12, neck.y + 2, 6, 3);
+        }
+
+        // front leg
+        limb(hipFront, fFoot, L.thigh, L.shin, -1, suitC, 7 * build, '#1b2420', 4.6);
+
+        // head
+        ctx.fillStyle = skin;
+        ctx.beginPath();
+        ctx.arc(headC.x, headC.y, 8.4, 0, Math.PI * 2);
+        ctx.fill();
+        // helmet / hair by role
+        ctx.fillStyle = role === 'infiltrator' ? shade(suit, -0.5) : shade(suit, -0.25);
+        ctx.beginPath();
+        if (role === 'infiltrator') {
+          ctx.arc(headC.x - 0.5, headC.y - 0.5, 9.8, Math.PI * 0.55, Math.PI * 2.15);
+          ctx.lineTo(headC.x - 16, headC.y + 8);
+        } else {
+          ctx.arc(headC.x - 0.5, headC.y - 1, 8.9, Math.PI * 0.95, Math.PI * 2.05);
+        }
+        ctx.fill();
+        if (role === 'dealer') {
+          ctx.fillStyle = aura;
+          [-1, 1].forEach((sx) => {
+            ctx.beginPath();
+            ctx.moveTo(headC.x + sx * 3, headC.y - 7);
+            ctx.lineTo(headC.x + sx * 6, headC.y - 16);
+            ctx.lineTo(headC.x + sx * 8, headC.y - 6);
+            ctx.fill();
+          });
+        }
+        if (role === 'tank') {
+          ctx.fillStyle = aura;
+          ctx.fillRect(headC.x - 1, headC.y - 12, 2.4, 5);
+        }
+        if (role === 'fighter') {
+          ctx.strokeStyle = aura;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(headC.x - 7, headC.y - 2);
+          ctx.quadraticCurveTo(headC.x - 16, headC.y + wave, headC.x - 22 - (running ? 6 : 0), headC.y + 2 - wave);
+          ctx.stroke();
+        }
+        if (role === 'freedom') {
+          ctx.strokeStyle = aura;
+          ctx.lineWidth = 1.6;
+          ctx.globalAlpha *= 0.9;
+          ctx.beginPath();
+          ctx.ellipse(headC.x, headC.y - 13, 8, 2.6, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha /= 0.9;
+        }
+        // glowing visor eyes
+        ctx.save();
+        ctx.shadowColor = aura;
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = flashing ? '#ffffff' : aura;
+        const eyeH = hit > 0.3 ? 1 : 2.4;
+        ctx.fillRect(headC.x + 0.5, headC.y - 1.2, role === 'ranged' ? 8 : 6, eyeH);
+        ctx.restore();
+
+        // front arm (and weapon / energy)
+        const fk = limb(shFront, fHand, L.upper, L.fore, 1, suitC, 5.8 * build, aura, 3.9);
+        if (blade) {
+          const ang = Math.atan2(fk.hy - fk.ey, fk.hx - fk.ex);
+          ctx.save();
+          ctx.translate(fk.hx, fk.hy);
+          ctx.rotate(ang);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.shadowColor = aura;
+          ctx.shadowBlur = 14;
+          ctx.strokeStyle = aura;
+          ctx.lineWidth = 5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-3, 0);
+          ctx.lineTo(40, 0);
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (orb > 0) {
+          const ox = (fk.hx + bHand.x) / 2 + 5;
+          const oy = (fk.hy + bHand.y) / 2;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const g = ctx.createRadialGradient(ox, oy, 0, ox, oy, orb * 1.9);
+          g.addColorStop(0, 'rgba(255,255,255,0.95)');
+          g.addColorStop(0.35, aura);
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(ox, oy, orb * 1.9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      };
+
       const drawFighter = (fighter: Combatant, rig: FighterRig, total: number) => {
         const bob = rig.hp > 0 ? Math.sin(nowSec * 3.4 + rig.orbitPhase) * 3.5 : 0;
         const fx = rig.x;
@@ -1781,12 +2202,16 @@ export function AnimatedFightStage({
         const activeSigil = rig.mimicSigil || fighter.sigil;
         const aura = getSigilAuraColor(activeSigil, primary);
         const baseRadius = total >= 5 ? 18 : total >= 3 ? 21 : total === 2 ? 25 : 31;
+        const figH = baseRadius * (total >= 3 ? 2.3 : total === 2 ? 2.6 : 3);
+        const figU = figH / 100;
+        const halfH = figH / 2;
+        const faceDir = isA ? 1 : -1;
 
         rig.trail.forEach((tr) => {
           ctx.save();
           ctx.globalAlpha = Math.max(0, tr.alpha * 0.4);
           ctx.beginPath();
-          ctx.arc(tr.x, tr.y, baseRadius * 0.9, 0, Math.PI * 2);
+          ctx.ellipse(tr.x, tr.y, baseRadius * 0.62, figH * 0.42, 0, 0, Math.PI * 2);
           ctx.fillStyle = aura;
           ctx.fill();
           ctx.restore();
@@ -1794,7 +2219,7 @@ export function AnimatedFightStage({
 
         ctx.fillStyle = dark ? 'rgba(0,0,0,0.42)' : 'rgba(19,27,24,0.14)';
         ctx.beginPath();
-        ctx.ellipse(fx, rig.homeY + 34, baseRadius * 0.92, 7.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(fx, rig.homeY + figH * 0.47, baseRadius * (0.95 + rig.koProgress * 0.5), 7, 0, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.save();
@@ -1842,13 +2267,13 @@ export function AnimatedFightStage({
           ctx.globalAlpha = 0.28 * rig.alpha;
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(0, 0, baseRadius * 1.28 * haloPulse, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, baseRadius * 1.1 * haloPulse, figH * 0.58 * haloPulse, 0, 0, Math.PI * 2);
           ctx.stroke();
 
           for (let n = 0; n < 3; n++) {
             const ang = rig.orbitPhase + (n * Math.PI * 2) / 3;
-            const ox = Math.cos(ang) * (baseRadius * 1.32);
-            const oy = Math.sin(ang) * (baseRadius * 0.65);
+            const ox = Math.cos(ang) * (baseRadius * 1.2);
+            const oy = Math.sin(ang) * (figH * 0.5);
             ctx.fillStyle = aura;
             ctx.globalAlpha = 0.72 * rig.alpha;
             ctx.beginPath();
@@ -1864,37 +2289,23 @@ export function AnimatedFightStage({
           ctx.lineWidth = 2.5;
           ctx.setLineDash([5, 4]);
           ctx.beginPath();
-          ctx.arc(0, 0, baseRadius * 1.48, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, baseRadius * 1.3, figH * 0.62, 0, 0, Math.PI * 2);
           ctx.stroke();
           ctx.setLineDash([]);
         }
 
-        ctx.beginPath();
-        ctx.arc(0, 0, baseRadius, 0, Math.PI * 2);
-        ctx.fillStyle = rig.flash > 0.2 ? '#fef08a' : dark ? '#16221e' : '#ffffff';
-        ctx.fill();
-        ctx.lineWidth = 3.2;
-        ctx.strokeStyle = primary;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(0, 0, baseRadius - 4.5, 0, Math.PI * 2);
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = aura;
-        ctx.stroke();
-
-        drawCanvasSigil(ctx, activeSigil, 0, 0, baseRadius, rig.flash > 0.2 ? '#131b18' : primary);
-
-        if (
-          simulation &&
+        const isWinner =
+          Boolean(simulation) &&
           currentPhases >= 4 &&
           eventCursor >= totalEvents &&
-          simulation.winnerSide === rig.side
-        ) {
+          simulation?.winnerSide === rig.side;
+        drawHumanoid(fighter, rig, figU, primary, aura, activeSigil, faceDir, isWinner && !isDown);
+
+        if (isWinner) {
           ctx.strokeStyle = '#fbbf24';
           ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.arc(0, 0, baseRadius + 9, 0, Math.PI * 2);
+          ctx.ellipse(0, figH * 0.47, baseRadius + 14, 8, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
         ctx.restore();
@@ -1905,12 +2316,12 @@ export function AnimatedFightStage({
         ctx.font = '700 11px "Manrope", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = dark ? '#f2efe9' : '#131b18';
-        ctx.fillText(fighter.shortLabel, fx, fy - baseRadius - 24);
+        ctx.fillText(fighter.shortLabel, fx, fy - halfH - 26);
 
         const barW = total >= 5 ? 54 : total >= 3 ? 62 : 78;
         const barH = 5.5;
         const bx = fx - barW / 2;
-        const by = fy - baseRadius - 18;
+        const by = fy - halfH - 20;
         ctx.fillStyle = dark ? '#293832' : '#cfd9d4';
         ctx.fillRect(bx, by, barW, barH);
         ctx.fillStyle = '#fbbf24';
@@ -1929,7 +2340,7 @@ export function AnimatedFightStage({
         const pipsCount = Math.max(1, rig.chargedEvery);
         const pipGap = 6;
         const pipStartX = fx - ((pipsCount - 1) * pipGap) / 2;
-        const pipY = fy + baseRadius + 6;
+        const pipY = fy + halfH + 10;
         for (let p = 0; p < pipsCount; p++) {
           const lit = p < rig.basicStack;
           ctx.beginPath();
@@ -1944,7 +2355,7 @@ export function AnimatedFightStage({
         ctx.fillText(
           `${roleTag} · ${Math.max(0, Math.round(rig.hpVal))}/${rig.maxHp}`,
           fx,
-          fy + baseRadius + 18
+          fy + halfH + 22
         );
 
         // Live active status tag badge (BLEND, ADAPTED, ABSORBED, LOOPED, etc.)
@@ -1952,7 +2363,7 @@ export function AnimatedFightStage({
           ctx.globalAlpha = Math.min(1, rig.statusTimer);
           ctx.font = '800 9px "IBM Plex Mono", monospace';
           ctx.fillStyle = '#fbbf24';
-          ctx.fillText(`[${rig.statusTag}]`, fx, fy - baseRadius - 36);
+          ctx.fillText(`[${rig.statusTag}]`, fx, fy - halfH - 38);
         }
         ctx.restore();
       };
