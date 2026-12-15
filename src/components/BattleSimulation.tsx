@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Award, BookOpen, Check, Copy, Dices, Lock, RotateCcw, Sparkles, Swords } from 'lucide-react';
+import { Award, Check, Copy, Dices, Lock, RotateCcw, Sparkles, Swords } from 'lucide-react';
 import type {
+  ArenaSettings,
+  BalanceMode,
   BattleSimulationResult,
   Combatant,
   MatchMode,
@@ -17,6 +19,7 @@ import { MomentumChart } from './MomentumChart';
 
 interface BattleSimulationProps {
   matchMode: MatchMode;
+  balanceMode: BalanceMode;
   teamA: Combatant[];
   teamB: Combatant[];
   previewProbA: number;
@@ -27,8 +30,9 @@ interface BattleSimulationProps {
   visiblePhases: number;
   isBusy: boolean;
   isDark: boolean;
+  settings: ArenaSettings;
+  onToggleCutscenes: () => void;
   onSelectRound: (idx: number) => void;
-  onInspectFighter: (id: string) => void;
   onRunDuel: () => void;
 }
 
@@ -41,6 +45,7 @@ const SEALED_PHASE_SLOTS = [
 
 export function BattleSimulation({
   matchMode,
+  balanceMode,
   teamA,
   teamB,
   previewProbA,
@@ -51,8 +56,9 @@ export function BattleSimulation({
   visiblePhases,
   isBusy,
   isDark,
+  settings,
+  onToggleCutscenes,
   onSelectRound,
-  onInspectFighter,
   onRunDuel,
 }: BattleSimulationProps) {
   const [bannerError, setBannerError] = useState(false);
@@ -98,8 +104,10 @@ export function BattleSimulation({
       .filter(([, val]) => val)
       .map(([k]) => k)
       .join(', ');
+    const rulesetLabel =
+      (currentRound.balanceMode || balanceMode) === 'balanced' ? 'Balanced Fight' : 'Lore Canon';
     const report = [
-      `Warvel Arena Report (${ratioTag} · ${formatLabel})`,
+      `Warvel Arena Report (${ratioTag} · ${formatLabel} · ${rulesetLabel})`,
       `Matchup: ${labelA} vs ${labelB}`,
       `Arena: ${currentRound.rng.arenaCondition}`,
       `Stances: ${STANCE_CONFIGS[currentRound.stanceA].label} vs ${STANCE_CONFIGS[currentRound.stanceB].label}`,
@@ -124,7 +132,7 @@ export function BattleSimulation({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-0.5">
           <span className="text-xs font-semibold uppercase tracking-wider text-[#28664b] dark:text-[#36986d]">
-            Battle Theater · {ratioTag} · {formatLabel}
+            Battle Theater · {ratioTag} · {formatLabel} · {balanceMode === 'balanced' ? 'Balanced Fight' : 'Lore Canon'}
           </span>
           <h2 id="heading-sim" className="font-headline font-bold text-xl sm:text-2xl text-[#131b18] dark:text-[#f2efe9]">
             Animated Fight Stage &amp; Resolution
@@ -182,6 +190,15 @@ export function BattleSimulation({
         visiblePhases={visiblePhases}
         simulationKey={simulationKey}
         isDark={isDark}
+        cutscenesEnabled={settings.cutscenesEnabled}
+        screenShakeEnabled={settings.screenShakeEnabled}
+        showFloatingDamage={settings.showFloatingDamage}
+        combatSfxEnabled={settings.combatSfxEnabled}
+        soundEnabled={settings.soundEnabled}
+        soundVolume={settings.soundVolume}
+        defaultSpeed={settings.defaultSpeed}
+        stageBackdrop={settings.stageBackdrop}
+        onToggleCutscenes={onToggleCutscenes}
       />
 
       {/* Active Canon Kits Breakdown (Always visible in Arena) */}
@@ -264,15 +281,6 @@ export function BattleSimulation({
                         ))}
                       </div>
                     )}
-
-                    <button
-                      type="button"
-                      onClick={() => onInspectFighter(fighter.id)}
-                      className="min-h-[32px] px-2.5 py-1 rounded-lg border border-[#cfd9d4] dark:border-[#293832] bg-[#eef2f0] dark:bg-[#1e2c27] text-[11px] font-semibold text-[#28664b] dark:text-[#36986d] inline-flex items-center gap-1 cursor-pointer hover:bg-[#e3eae6] dark:hover:bg-[#253630]"
-                    >
-                      <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                      Full Kit
-                    </button>
                   </div>
                 </div>
                 <p className="text-xs text-[#43534d] dark:text-[#c0cbc6] leading-relaxed -mt-1">
@@ -330,7 +338,7 @@ export function BattleSimulation({
 
                 <div className="text-[11px] text-[#64756f] dark:text-[#8ea098] pt-1">
                   <strong className="font-semibold text-[#131b18] dark:text-[#f2efe9]">
-                    Canon Rule / Limit:
+                    {balanceMode === 'balanced' ? 'Balanced Rule / Limit:' : 'Canon Rule / Limit:'}
                   </strong>{' '}
                   {fighter.weakness}
                 </div>

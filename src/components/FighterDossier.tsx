@@ -1,6 +1,6 @@
-import { BookOpen, Star } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { ROLE_META } from '../data/warvelData';
-import type { BattleMutators, Combatant, CombatStance } from '../types/warvel';
+import type { BalanceMode, BattleMutators, Combatant, CombatStance } from '../types/warvel';
 import { applyStanceAndMutators, DEFAULT_MUTATORS, STANCE_CONFIGS } from '../engine/matchupEngine';
 import { FighterSigil } from './FighterSigil';
 
@@ -9,10 +9,10 @@ interface FighterDossierProps {
   fighter: Combatant;
   stance: CombatStance;
   mutators?: BattleMutators;
+  balanceMode?: BalanceMode;
   isFavorite: boolean;
   isDark: boolean;
   onToggleFavorite: (id: string) => void;
-  onInspectFighter: (id: string) => void;
 }
 
 const STAT_ROWS: Array<{ key: keyof Combatant['stats']; label: string }> = [
@@ -28,10 +28,10 @@ export function FighterDossier({
   fighter,
   stance,
   mutators = DEFAULT_MUTATORS,
+  balanceMode = 'lore',
   isFavorite,
   isDark,
   onToggleFavorite,
-  onInspectFighter,
 }: FighterDossierProps) {
   const effective = applyStanceAndMutators(fighter, stance, mutators);
   const isSideA = side === 'A';
@@ -88,16 +88,6 @@ export function FighterDossier({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => onInspectFighter(fighter.id)}
-              title={`Open ${fighter.name} in Ability Codex`}
-              className="min-h-[34px] px-2.5 py-1.5 rounded-lg border border-[#cfd9d4] dark:border-[#293832] bg-[#eef2f0] dark:bg-[#1e2c27] text-xs font-semibold text-[#28664b] dark:text-[#36986d] inline-flex items-center gap-1 cursor-pointer"
-            >
-              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-              Kit
-            </button>
-
             <button
               type="button"
               aria-pressed={isFavorite}
@@ -159,10 +149,10 @@ export function FighterDossier({
           })}
         </div>
 
-        {/* Canon Combat Kit */}
+        {/* Combat Kit */}
         <div className="flex flex-col gap-2.5 pt-3 border-t border-[#cfd9d4] dark:border-[#293832]">
           <div className="text-xs font-semibold uppercase tracking-wider text-[#64756f] dark:text-[#8ea098]">
-            Canon Combat Kit
+            {balanceMode === 'balanced' ? 'Balanced Fight Combat Kit' : 'Canon Combat Kit'}
           </div>
           <div className="flex flex-col gap-2">
             {fighter.kit.map((skill) => {

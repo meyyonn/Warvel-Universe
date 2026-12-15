@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { BarChart3, Play } from 'lucide-react';
 import type {
+  BalanceMode,
   BattleMutators,
   Combatant,
   CombatStance,
@@ -11,6 +12,7 @@ import { runMonteCarloSimulation } from '../engine/matchupEngine';
 
 interface MonteCarloLabProps {
   matchMode: MatchMode;
+  balanceMode: BalanceMode;
   teamA: Combatant[];
   teamB: Combatant[];
   stanceA: CombatStance;
@@ -21,6 +23,7 @@ interface MonteCarloLabProps {
 
 export function MonteCarloLab({
   matchMode,
+  balanceMode,
   teamA,
   teamB,
   stanceA,
@@ -38,8 +41,9 @@ export function MonteCarloLab({
       stanceB,
       forcedArenaName,
       mutators,
+      balanceMode,
     });
-  }, [teamA, teamB, runs, matchMode, stanceA, stanceB, forcedArenaName, mutators, nonce]);
+  }, [teamA, teamB, runs, matchMode, stanceA, stanceB, forcedArenaName, mutators, balanceMode, nonce]);
 
   const isSingle = matchMode === '1v1' && teamA.length === 1 && teamB.length === 1;
   const labelA = isSingle ? teamA[0].shortLabel : 'Squad Alpha';
@@ -53,7 +57,8 @@ export function MonteCarloLab({
         <div className="flex flex-col gap-0.5">
           <span className="text-xs font-semibold uppercase tracking-wider text-[#28664b] dark:text-[#36986d] inline-flex items-center gap-1.5">
             <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
-            Probability Lab · {teamA.length}v{teamB.length}
+            Probability Lab · {teamA.length}v{teamB.length} ·{' '}
+            {balanceMode === 'balanced' ? 'Balanced Fight' : 'Lore Canon'}
           </span>
           <h3 className="font-headline font-bold text-xl text-[#131b18] dark:text-[#f2efe9]">
             Monte Carlo Sample ({summary.runs} Simulated Duels)

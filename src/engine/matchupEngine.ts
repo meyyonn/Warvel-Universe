@@ -1,4 +1,5 @@
 import type {
+  BalanceMode,
   BattleMutators,
   BattlePhase,
   BattleSimulationResult,
@@ -14,7 +15,9 @@ import type {
   MonteCarloSummary,
   SeriesFormat,
   SeriesSimulationResult,
+  SigilType,
 } from '../types/warvel';
+import { type DummyProfilePreset, createTrainingDummy, getCombatantForMode } from '../data/warvelData';
 
 export interface ArenaCondition {
   name: string;
@@ -157,9 +160,12 @@ export function aggregateTeamCombatant(
   team: Combatant[],
   label: string,
   mutators: BattleMutators = DEFAULT_MUTATORS,
-  stance: CombatStance = 'balanced'
+  stance: CombatStance = 'balanced',
+  balanceMode: BalanceMode = 'lore'
 ): Combatant {
-  const transformed = team.map((m) => applyStanceAndMutators(m, stance, mutators));
+  const transformed = team.map((m) =>
+    applyStanceAndMutators(getCombatantForMode(m, balanceMode), stance, mutators)
+  );
   const count = Math.max(1, transformed.length);
   const avg = (key: keyof CombatantStats) =>
     Math.round(transformed.reduce((acc, m) => acc + m.stats[key], 0) / count);
@@ -205,20 +211,20 @@ export const ARENA_CONDITIONS: ArenaCondition[] = [
   {
     name: 'Galgala Asteroid Belt',
     effect:
-      'Zero-cover debris belt amplifies Conqueror’s Impact shockwaves, flight speed, and long-range energy beams.',
+      'Zero-cover debris belt amplifies Conqueror’s Impact shockwaves, flight speed, long-range beams, and Fifiare’s oxygenless flames.',
     applyProbShift: (a, b, prob) => {
       let shift = 0;
       if (teamHasId(a, 'gigamonit')) shift += 4;
       if (teamHasId(b, 'gigamonit')) shift -= 4;
-      if (teamHasId(a, 'allen')) shift += 3;
-      if (teamHasId(b, 'allen')) shift -= 3;
+      if (teamHasId(a, 'allen') || teamHasId(a, 'fifiare')) shift += 3;
+      if (teamHasId(b, 'allen') || teamHasId(b, 'fifiare')) shift -= 3;
       return prob + shift + Math.round((a.stats.mobility - b.stats.mobility) * 0.14);
     },
   },
   {
     name: 'Smokefall Ruins',
     effect:
-      'Dense industrial haze rewards Blend + Hide and Seek, Indestructible Smoke, physical impersonation, and Holo-Mapping.',
+      'Dense industrial haze rewards Blend + Hide and Seek, Indestructible Smoke, opponent mimicry, and Holo-Mapping.',
     applyProbShift: (a, b, prob) => {
       let shift = 0;
       if (teamHasId(a, 'takame_eudoki') || teamHasId(a, 'don_claire') || teamHasId(a, 'slivetireste'))
@@ -257,9 +263,11 @@ export const ARENA_CONDITIONS: ArenaCondition[] = [
   {
     name: 'Infernal Crucible',
     effect:
-      'Hellfire currents fuel Satanstar’s Hell Summoning, Allen’s thermal Energy Absorption, and Syphron’s heat adaptation.',
+      'Hellfire currents fuel Fifiare’s Heat Absorption, Satanstar’s Hell Summoning, Allen’s thermal absorption, and Syphron’s heat adaptation.',
     applyProbShift: (a, b, prob) => {
       let shift = 0;
+      if (teamHasId(a, 'fifiare')) shift += 5;
+      if (teamHasId(b, 'fifiare')) shift -= 5;
       if (teamHasId(a, 'satanstar') || teamHasId(a, 'allen') || teamHasId(a, 'syphron')) shift += 4;
       if (teamHasId(b, 'satanstar') || teamHasId(b, 'allen') || teamHasId(b, 'syphron')) shift -= 4;
       return prob + shift;
@@ -293,6 +301,18 @@ function createSeededRng(seedStr: string): () => number {
   };
 }
 
+type AttackCategory =
+  | 'physical'
+  | 'energy'
+  | 'fire'
+  | 'blade'
+  | 'poison'
+  | 'acoustic'
+  | 'cosmic'
+  | 'magic'
+  | 'banish'
+  | 'weapon';
+
 interface SimFighterState {
   side: 'A' | 'B';
   idx: number;
@@ -307,6 +327,11 @@ interface SimFighterState {
   blendActive: boolean;
   smokeActive: boolean;
   disguised: boolean;
+  airborneEvade: boolean;
+  invisibleTurns: number;
+  painResistTurns: number;
+  immortalUsed: boolean;
+  blefiareTurns: number;
   exposed: boolean;
   shieldHp: number;
   untouchableTurns: number;
@@ -318,6 +343,8 @@ interface SimFighterState {
   infiniteLooped: boolean;
   banished: boolean;
   powerUpBoost: number;
+  copiedTargetId?: string;
+  copiedSigil?: SigilType;
 }
 
 interface CombatOutcomeRaw {
@@ -344,6 +371,11 @@ function makeFighterState(side: 'A' | 'B', idx: number, fighter: Combatant): Sim
     blendActive: false,
     smokeActive: false,
     disguised: false,
+    airborneEvade: false,
+    invisibleTurns: 0,
+    painResistTurns: 0,
+    immortalUsed: false,
+    blefiareTurns: 0,
     exposed: false,
     shieldHp: 0,
     untouchableTurns: 0,
@@ -364,18 +396,20 @@ function runAbilityCombatSimulation(
   arena: ArenaCondition | null,
   mutators: BattleMutators,
   rng: () => number,
-  collectLog: boolean
+  collectLog: boolean,
+  balanceMode: BalanceMode = 'lore'
 ): CombatOutcomeRaw {
   const statesA = teamA.map((m, i) => makeFighterState('A', i, m));
   const statesB = teamB.map((m, i) => makeFighterState('B', i, m));
   const all = [...statesA, ...statesB];
   const recorded: FightKeyframeEvent[] = [];
 
-  const allowCanonHax = !mutators.noHax && !mutators.equalized;
-  const allowAbilities = !mutators.noHax;
+  const isBalancedMode = balanceMode === 'balanced';
+  const allowCanonHax = !isBalancedMode && !mutators.noHax && !mutators.equalized;
+  const allowKitEffects = true;
   const isSingle = teamA.length === 1 && teamB.length === 1;
 
-  // Royal Command Override: Titran accepts orders solely from Alkefor
+  // Royal Command Override: Titran accepts orders solely from Alkefor (Lore Canon only)
   if (allowCanonHax) {
     const alkOnA = statesA.some((s) => s.fighter.id === 'alkefor');
     const alkOnB = statesB.some((s) => s.fighter.id === 'alkefor');
@@ -554,7 +588,8 @@ function runAbilityCombatSimulation(
     if (!arena) return 1;
     const n = arena.name;
     if (n.includes('Ouval') && (s.fighter.id === 'titran' || s.fighter.id === 'alkefor')) return 1.12;
-    if (n.includes('Galgala') && (s.fighter.id === 'gigamonit' || s.fighter.id === 'allen')) return 1.1;
+    if (n.includes('Galgala') && (s.fighter.id === 'gigamonit' || s.fighter.id === 'allen' || s.fighter.id === 'fifiare'))
+      return 1.1;
     if (
       n.includes('Smokefall') &&
       ['takame_eudoki', 'don_claire', 'slivetireste', 'morphing'].includes(s.fighter.id)
@@ -562,7 +597,7 @@ function runAbilityCombatSimulation(
       return 1.12;
     if (n.includes('Rift') && s.fighter.category === 'cosmic') return 1.1;
     if (n.includes('Chessboard') && (s.fighter.id === 'alkefor' || s.fighter.id === 'morphing')) return 1.1;
-    if (n.includes('Infernal') && ['satanstar', 'allen', 'syphron'].includes(s.fighter.id)) return 1.1;
+    if (n.includes('Infernal') && ['fifiare', 'satanstar', 'allen', 'syphron'].includes(s.fighter.id)) return 1.12;
     if (n.includes('Bunker') && ['soundwaste', 'hazarillo', 'syphron'].includes(s.fighter.id)) return 1.12;
     return 1;
   };
@@ -599,13 +634,46 @@ function runAbilityCombatSimulation(
 
       const phaseIdx = Math.min(3, Math.floor((round / maxRounds) * 4));
       const multDmg =
-        (mutators.suddenDeath ? 1.55 : mutators.highVolatility ? 1.25 : 1) *
+        (mutators.suddenDeath ? 1.55 : 1) *
         arenaBonus(actor) *
         actor.powerUpBoost;
 
-      // Infinite Loop check
-      if (actor.infiniteLooped && allowCanonHax) {
-        if (actor.fighter.id === 'anti_zero') {
+      // Infinite Loop / Temporal Snare check
+      if (actor.infiniteLooped && (allowCanonHax || isBalancedMode)) {
+        if (isBalancedMode) {
+          actor.infiniteLooped = false;
+          const sEnemy = enemies[0];
+          const snareTick = Math.round(14 * (mutators.suddenDeath ? 1.25 : 1));
+          actor.hp = Math.max(1, actor.hp - snareTick);
+          if (collectLog) {
+            recorded.push({
+              phaseIndex: phaseIdx,
+              attackerSide: sEnemy.side,
+              attackerIdx: sEnemy.idx,
+              targetIdx: actor.idx,
+              sigil: sEnemy.fighter.sigil,
+              attackerName: sEnemy.fighter.shortLabel,
+              targetName: actor.fighter.shortLabel,
+              abilityId: 'sat_ult_bal',
+              moveLabel: 'Temporal Snare Echo',
+              abilitySlot: 'ultimate',
+              effectKind: 'control',
+              statusTag: 'SNARE ECHO',
+              loreReaction: `${actor.fighter.shortLabel} takes calibrated temporal echo`,
+              damagePct: Math.max(3, Math.round((snareTick / actor.maxHp) * 100)),
+              attackerHpAfterPct: Math.round((sEnemy.hp / sEnemy.maxHp) * 100),
+              targetHpAfterPct: Math.round((actor.hp / actor.maxHp) * 100),
+              attackerHpVal: sEnemy.hp,
+              attackerMaxHp: sEnemy.maxHp,
+              targetHpVal: actor.hp,
+              targetMaxHp: actor.maxHp,
+              basicStackAfter: sEnemy.basicCombo,
+              chargedEvery: sEnemy.fighter.chargedEvery,
+              ultChargeAfter: sEnemy.ultCharge,
+              isCrit: false,
+            });
+          }
+        } else if (actor.fighter.id === 'anti_zero') {
           actor.infiniteLooped = false;
         } else if (actor.fighter.id === 'gingson' && rng() < 0.7) {
           actor.infiniteLooped = false; // Curse Removal from watch
@@ -648,15 +716,21 @@ function runAbilityCombatSimulation(
 
       // Poison DoT from Hazarillo
       if (actor.poisonStacks > 0) {
-        const resScale =
-          actor.fighter.id === 'slivetireste' || actor.fighter.id === 'titran'
-            ? 0
-            : actor.fighter.id === 'syphron' && actor.adaptedKinds.has('poison')
-              ? 0.2
-              : Math.max(0.25, 1.15 - actor.fighter.stats.defense / 115);
-        const dot = Math.round(actor.poisonStacks * 16 * resScale);
-        if (dot > 0) {
-          actor.hp = Math.max(1, actor.hp - dot);
+        if (isBalancedMode) {
+          const dotBase = actor.fighter.id === 'slivetireste' ? 5 : 10;
+          actor.hp = Math.max(1, actor.hp - dotBase);
+          actor.poisonStacks = Math.max(0, actor.poisonStacks - 1);
+        } else {
+          const resScale =
+            actor.fighter.id === 'slivetireste' || actor.fighter.id === 'titran'
+              ? 0
+              : actor.fighter.id === 'syphron' && actor.adaptedKinds.has('poison')
+                ? 0.2
+                : Math.max(0.25, 1.15 - actor.fighter.stats.defense / 115);
+          const dot = Math.round(actor.poisonStacks * 16 * resScale);
+          if (dot > 0) {
+            actor.hp = Math.max(1, actor.hp - dot);
+          }
         }
       }
 
@@ -673,7 +747,7 @@ function runAbilityCombatSimulation(
       const ultAbility = kit[3];
 
       // Determine slot cleanly based on Ult Charge (100) and consecutive Basic Attack counter!
-      const isUltimateReady = actor.ultCharge >= actor.fighter.ultMaxCharge && allowAbilities;
+      const isUltimateReady = actor.ultCharge >= actor.fighter.ultMaxCharge;
       const isChargedReady = !isUltimateReady && actor.basicCombo >= actor.fighter.chargedEvery;
       const chosenAbility: KitAbility = isUltimateReady
         ? ultAbility
@@ -681,8 +755,7 @@ function runAbilityCombatSimulation(
           ? chargedAbility
           : attackAbility;
 
-      let atkCategory: 'physical' | 'energy' | 'blade' | 'poison' | 'acoustic' | 'cosmic' | 'magic' | 'banish' | 'weapon' =
-        'physical';
+      let atkCategory: AttackCategory = 'physical';
       let rawDmg = 0;
       let healAmount = 0;
       let statusTag: string | undefined;
@@ -690,9 +763,26 @@ function runAbilityCombatSimulation(
       let isCrit = false;
       let strikeIsOneHit = false;
       let strikeIsBanish = false;
+      let copiedSigil: SigilType | undefined;
+      let isBlefiare = false;
+      let rngOutcome: string | undefined;
+      let moveLabelOverride: string | undefined;
+      let abilityIdOverride: string | undefined;
 
       const fId = actor.fighter.id;
       const enemyHasSight = actor.side === 'A' ? has360OrXrayB : has360OrXrayA;
+
+      const getMimicCategory = (targetId: string): AttackCategory => {
+        if (targetId === 'fifiare') return 'fire';
+        if (targetId === 'allen') return 'energy';
+        if (targetId === 'soundwaste') return 'acoustic';
+        if (targetId === 'takame_eudoki' || targetId === 'syphron') return 'blade';
+        if (targetId === 'don_claire' || targetId === 'gingson') return 'weapon';
+        if (targetId === 'alkefor') return 'magic';
+        if (targetId === 'satanstar' || targetId === 'anti_zero') return 'cosmic';
+        if (targetId === 'hazarillo') return 'poison';
+        return 'physical';
+      };
 
       // Update combo & charge meters
       if (isUltimateReady) {
@@ -706,419 +796,1054 @@ function runAbilityCombatSimulation(
         actor.ultCharge = Math.min(100, actor.ultCharge + chosenAbility.ultGain + passiveAbility.ultGain);
       }
 
-      // Per-Character Ability & Lore Execution
-      if (fId === 'anti_zero') {
-        atkCategory = 'cosmic';
-        if (!allowCanonHax) {
-          rawDmg = 32 + actor.fighter.stats.offense * 0.42;
-        } else if (chosenAbility.slot === 'attack') {
-          rawDmg = def.fighter.id === 'satanstar' ? 86 : 360;
-          statusTag = 'RULE BREAK';
-          loreReaction = 'Violates physics, chemistry & biology';
-          isCrit = true;
-        } else if (chosenAbility.slot === 'charged') {
-          rawDmg = def.fighter.id === 'satanstar' ? 114 : 620;
-          statusTag = 'LOGIC VOID';
-          loreReaction = 'Charged logic violation overrides defenses';
-          isCrit = true;
-        } else {
-          rawDmg = def.fighter.id === 'satanstar' ? 148 : 999;
-          statusTag = 'PLOT DEFIED';
-          loreReaction = 'Surpasses spatial, multiversal & plot limits';
-          isCrit = true;
-        }
-      } else if (fId === 'satanstar') {
-        if (actor.hp < actor.maxHp * 0.72 && allowAbilities) {
-          healAmount = Math.round(actor.maxHp * 0.12);
-          actor.hp = Math.min(actor.maxHp, actor.hp + healAmount);
-        }
-        if (chosenAbility.slot === 'attack' || !allowCanonHax) {
-          atkCategory = 'energy';
-          rawDmg = 56 + actor.fighter.stats.offense * 0.48;
-          statusTag = 'HELLFIRE';
-        } else if (chosenAbility.slot === 'charged') {
-          atkCategory = 'cosmic';
-          rawDmg = 78 + actor.fighter.stats.hax * 0.58;
-          statusTag = 'SOUL WARP';
-          loreReaction = 'Reality, Soul & Dimensional manipulation strike';
-          isCrit = true;
-        } else {
-          atkCategory = 'cosmic';
-          rawDmg = 104 + actor.fighter.stats.hax * 0.68;
-          if (def.fighter.id !== 'anti_zero' && rng() < 0.76) {
-            def.infiniteLooped = true;
-            statusTag = 'LOOPED';
-            loreReaction = 'Infinite Loop + devil-surpassing troops';
+      // Gingson Multi-Outcome RNG Watch & Coin Helper
+      const rollGingsonWatch = (balanced: boolean) => {
+        const w = rng();
+        if (w < 0.14) {
+          if (balanced) {
+            actor.shieldHp = Math.min(60, actor.shieldHp + 28);
+            rngOutcome = 'Watch: Shield Field (+28)';
           } else {
-            statusTag = 'HELL TROOPS';
-          }
-          isCrit = true;
-        }
-        if (def.fighter.id === 'alkefor' && allowAbilities) {
-          rawDmg *= 1.28;
-          loreReaction = 'Magic Absorption counters Alkefor sorcery';
-        }
-      } else if (fId === 'titran') {
-        if (chosenAbility.slot === 'attack') {
-          actor.shieldHp += 85;
-          rawDmg = 40 + actor.fighter.stats.offense * 0.32;
-          statusTag = 'FORCE FIELD';
-          loreReaction = 'Shields sanctuary while sparing small life';
-        } else if (chosenAbility.slot === 'charged') {
-          atkCategory = 'physical';
-          rawDmg = 58 + actor.fighter.stats.offense * 0.42;
-          statusTag = 'AUTHORITY';
-          loreReaction = 'Territorial Authority presses intruder';
-          isCrit = true;
-        } else if (allowCanonHax) {
-          atkCategory = 'banish';
-          const banishChance =
-            def.fighter.id === 'anti_zero'
-              ? 0.05
-              : def.fighter.id === 'satanstar'
-                ? 0.34
-                : def.fighter.id === 'gingson'
-                  ? 0.45
-                  : 0.94;
-          if (rng() < banishChance) {
-            def.hp = 0;
-            def.alive = false;
-            def.banished = true;
-            banishedVictory = true;
-            strikeIsBanish = true;
-            rawDmg = def.maxHp;
-            statusTag = 'BANISHED';
-            loreReaction = 'Effortlessly expelled from protected territory';
-            isCrit = true;
-          } else {
-            rawDmg = 72 + actor.fighter.stats.offense * 0.48;
-            statusTag = 'AUTHORITY';
-            loreReaction = `${def.fighter.shortLabel} resists full banishment`;
-            isCrit = true;
-          }
-        } else {
-          rawDmg = 62 + actor.fighter.stats.offense * 0.42;
-        }
-      } else if (fId === 'gingson') {
-        if (allowCanonHax) {
-          const watchRoll = rng();
-          if (watchRoll < 0.28) {
             actor.untouchableTurns = 1;
-            actor.shieldHp += 45;
-            statusTag = 'UNTOUCHABLE';
-          } else if (watchRoll < 0.62) {
-            actor.powerUpBoost = Math.min(1.45, actor.powerUpBoost + 0.14);
-            statusTag = 'POWER-UP';
-          } else if (watchRoll < 0.85) {
-            actor.ultCharge = Math.min(100, actor.ultCharge + 18);
+            actor.shieldHp += 40;
+            rngOutcome = 'Watch: Untouchable';
           }
-        }
-        if (chosenAbility.slot === 'ultimate' && allowCanonHax) {
-          atkCategory = 'weapon';
-          actor.deadlyWeaponUsed = true;
-          if (def.untouchableTurns > 0 || def.fighter.id === 'anti_zero' || def.fighter.id === 'titran') {
-            rawDmg = def.fighter.id === 'titran' ? 12 : 26;
-            statusTag = 'WHIFFED';
-            loreReaction =
-              def.fighter.id === 'titran'
-                ? 'One-Use Weapon cannot pierce Titran absolute indestructibility'
-                : 'One-Use Weapon cannot kill untouchable/rule-breaking target';
-          } else {
-            rawDmg = def.maxHp + 200;
-            oneHitVictory = true;
-            strikeIsOneHit = true;
-            statusTag = 'ONE-HIT KILL';
-            loreReaction = 'One-Use Deadly Weapon ends target in a single hit!';
-            isCrit = true;
-          }
-        } else if (chosenAbility.slot === 'charged') {
-          healAmount = Math.round(actor.maxHp * 0.24);
-          actor.hp = Math.min(actor.maxHp, actor.hp + healAmount);
+          statusTag = 'UNTOUCHABLE';
+        } else if (w < 0.28) {
+          actor.invisibleTurns = 1;
+          rngOutcome = 'Watch: Invisibility';
+          statusTag = 'INVISIBLE';
+        } else if (w < 0.44) {
+          const watchHeal = Math.round(actor.maxHp * (balanced ? 0.08 : 0.12));
+          actor.hp = Math.min(actor.maxHp, actor.hp + watchHeal);
+          healAmount += watchHeal;
+          rngOutcome = `Watch: Regen (+${watchHeal} HP)`;
+          statusTag = 'WATCH REGEN';
+        } else if (w < 0.62) {
+          actor.powerUpBoost = Math.min(balanced ? 1.24 : 1.5, actor.powerUpBoost + (balanced ? 0.09 : 0.16));
+          rngOutcome = 'Watch: Power-Up';
+          statusTag = 'POWER-UP';
+        } else if (w < 0.76) {
+          actor.painResistTurns = 1;
+          rngOutcome = 'Watch: Pain Resistance';
+          statusTag = 'PAIN RESIST';
+        } else if (w < 0.89) {
+          actor.shieldHp = Math.min(balanced ? 60 : 120, actor.shieldHp + (balanced ? 26 : 55));
+          rngOutcome = 'Watch: Protection Field';
+          statusTag = 'WATCH SHIELD';
+        } else {
           actor.poisonStacks = 0;
           actor.infiniteLooped = false;
-          atkCategory = 'physical';
-          rawDmg = 38 + actor.fighter.stats.offense * 0.36;
-          statusTag = 'PALM HEAL';
-          loreReaction = 'Heals living self & purges curses/poison';
-          isCrit = true;
-        } else {
-          atkCategory = rng() < 0.5 ? 'energy' : 'physical';
-          const coinMult = 0.78 + rng() * 0.82;
-          rawDmg = (44 + actor.fighter.stats.offense * 0.4) * coinMult;
-          if (!statusTag) statusTag = 'COIN FLIP';
-          isCrit = coinMult > 1.32;
+          actor.ultCharge = Math.min(100, actor.ultCharge + (balanced ? 12 : 20));
+          rngOutcome = 'Watch: Curse & Disease Cure';
+          statusTag = 'CURSE CURE';
         }
-      } else if (fId === 'allen') {
-        atkCategory = 'energy';
-        if (chosenAbility.slot === 'attack') {
-          rawDmg = 46 + actor.fighter.stats.offense * 0.42;
-        } else if (chosenAbility.slot === 'charged') {
-          rawDmg = 56 + actor.fighter.stats.offense * 0.48 + actor.storedEnergy * 0.25;
-          statusTag = 'HEAT VISION';
-          isCrit = true;
-        } else {
-          rawDmg = 86 + actor.storedEnergy * 0.95 + actor.fighter.stats.offense * 0.5;
-          actor.storedEnergy = 0;
-          statusTag = 'DETONATION';
-          loreReaction = 'Releases all stored energy in a solar detonation!';
-          isCrit = true;
+      };
+
+      const rollGingsonCoin = (baseVal: number, balanced: boolean) => {
+        const c = rng();
+        if (c < 0.18) {
+          atkCategory = 'fire';
+          rngOutcome = `${rngOutcome ? `${rngOutcome} + ` : ''}Burn Coin`;
+          return baseVal * (balanced ? 1.07 : 1.22);
         }
-      } else if (fId === 'gigamonit') {
-        enemies.forEach((e) => {
-          if (e.blendActive || e.smokeActive || e.disguised) {
-            e.exposed = true;
-            e.blendActive = false;
-            e.disguised = false;
+        if (c < 0.36) {
+          atkCategory = 'energy';
+          rngOutcome = `${rngOutcome ? `${rngOutcome} + ` : ''}Spark Jolt Coin`;
+          return baseVal * (balanced ? 1.04 : 1.15);
+        }
+        if (c < 0.52) {
+          atkCategory = 'weapon';
+          armorBypassRatio = Math.max(armorBypassRatio, balanced ? 0.25 : 0.5);
+          rngOutcome = `${rngOutcome ? `${rngOutcome} + ` : ''}Pierce Coin`;
+          return baseVal * (balanced ? 1.05 : 1.18);
+        }
+        if (c < 0.68) {
+          const cHeal = Math.round(actor.maxHp * (balanced ? 0.05 : 0.08));
+          actor.hp = Math.min(actor.maxHp, actor.hp + cHeal);
+          healAmount += cHeal;
+          rngOutcome = `${rngOutcome ? `${rngOutcome} + ` : ''}Vitality Coin`;
+          return baseVal * 0.96;
+        }
+        if (c < 0.86) {
+          isCrit = true;
+          rngOutcome = `${rngOutcome ? `${rngOutcome} + ` : ''}Jackpot Coin!`;
+          return baseVal * (balanced ? 1.14 : 1.52);
+        }
+        rngOutcome = `${rngOutcome ? `${rngOutcome} + ` : ''}Dud Coin`;
+        return baseVal * (balanced ? 0.9 : 0.72);
+      };
+
+      const pickDeadlyWeaponName = () => {
+        const weapons = ['One-Use Katana', 'One-Use Scythe', 'One-Use Sniper Rifle', 'One-Use Glock', 'One-Use Spear'];
+        return weapons[Math.floor(rng() * weapons.length) % weapons.length];
+      };
+
+      // Per-Character Ability & Mode Execution
+      let armorBypassRatio = 0;
+      let nonPhaseable = false;
+      const swingFactor = mutators.highVolatility ? 0.64 + rng() * 0.88 : 0.93 + rng() * 0.14;
+
+      if (isBalancedMode) {
+        const statDrive =
+          actor.fighter.stats.offense * 0.34 +
+          actor.fighter.stats.tactics * 0.08 +
+          actor.fighter.stats.hax * 0.06;
+        const baseBalanced = (20 + statDrive) * chosenAbility.powerRatio * swingFactor;
+
+        if (fId === 'anti_zero') {
+          atkCategory = 'cosmic';
+          armorBypassRatio = chosenAbility.slot === 'ultimate' ? 0.4 : 0.25;
+          rawDmg = baseBalanced;
+          statusTag = chosenAbility.slot === 'ultimate' ? 'ZERO COLLAPSE' : '25% PIERCE';
+          loreReaction = 'Calibrated anomaly penetrates armor fairly';
+          isCrit = chosenAbility.slot !== 'attack';
+        } else if (fId === 'alkefor') {
+          atkCategory = 'magic';
+          rawDmg = baseBalanced;
+          if (chosenAbility.slot === 'charged') {
+            armorBypassRatio = 0.25;
+            statusTag = 'FORK PIERCE';
+            isCrit = true;
+          } else if (chosenAbility.slot === 'ultimate') {
+            actor.shieldHp = Math.min(55, actor.shieldHp + 35);
+            statusTag = 'CHECKMATE SHIELD';
+            loreReaction = 'Grandmaster Checkmate grants +35 Shield HP';
+            isCrit = true;
+          } else {
+            statusTag = 'SORCERY';
           }
-        });
-        atkCategory = 'physical';
-        if (chosenAbility.slot === 'attack') {
-          rawDmg = 48 + actor.fighter.stats.offense * 0.44;
-        } else if (chosenAbility.slot === 'charged') {
-          def.gravityPinned = true;
-          rawDmg = 64 + actor.fighter.stats.offense * 0.5;
-          statusTag = 'GRAVITY PIN';
-          loreReaction = "Dominator's Domain + 360° vision pins target";
-          isCrit = true;
-        } else {
-          rawDmg = 94 + actor.fighter.stats.offense * 0.64;
-          def.shieldHp = Math.max(0, def.shieldHp - 90);
-          statusTag = 'SEISMIC';
-          loreReaction = "Conqueror's Impact shatters barriers";
-          isCrit = true;
-        }
-      } else if (fId === 'syphron') {
-        if (chosenAbility.slot === 'attack') {
-          atkCategory = 'blade';
-          rawDmg = 42 + actor.fighter.stats.offense * 0.4;
-        } else if (chosenAbility.slot === 'charged') {
-          healAmount = Math.round(actor.maxHp * 0.2);
-          actor.hp = Math.min(actor.maxHp, actor.hp + healAmount);
-          atkCategory = 'physical';
-          rawDmg = 48 + actor.fighter.stats.offense * 0.4;
-          statusTag = 'REPAIR SUIT';
-          loreReaction = `Mechanical Repair Suit restored +${healAmount} HP`;
-          isCrit = true;
-        } else {
-          healAmount = Math.round(actor.maxHp * 0.28);
-          actor.hp = Math.min(actor.maxHp, actor.hp + healAmount);
-          atkCategory = 'physical';
-          rawDmg = 62 + actor.fighter.stats.offense * 0.46;
-          statusTag = 'REGEN + ADAPT';
-          loreReaction = `Biological Regeneration restored +${healAmount} HP`;
-          isCrit = true;
-        }
-      } else if (fId === 'alkefor') {
-        atkCategory = 'magic';
-        if (chosenAbility.slot === 'attack') {
-          rawDmg = 46 + actor.fighter.stats.tactics * 0.38;
-          statusTag = 'SORCERY';
-        } else if (chosenAbility.slot === 'charged') {
-          rawDmg = 66 + actor.fighter.stats.tactics * 0.48;
-          statusTag = 'CHECKMATE';
-          loreReaction = 'Undefeated chess foresight pierces defense';
-          isCrit = true;
-        } else {
-          rawDmg = 88 + actor.fighter.stats.tactics * 0.58;
-          statusTag = 'ROYAL SEAL';
-          loreReaction = 'Invokes Royal Owner of Titran command wave';
-          isCrit = true;
-        }
-      } else if (fId === 'takame_eudoki') {
-        atkCategory = 'blade';
-        if (chosenAbility.slot === 'attack') {
-          if (!enemyHasSight) actor.smokeActive = true;
-          rawDmg = 44 + actor.fighter.stats.offense * 0.38;
-          statusTag = actor.smokeActive ? 'SMOKE VEIL' : 'ONE SWORD';
-        } else if (chosenAbility.slot === 'charged') {
-          rawDmg = 58 + actor.fighter.stats.offense * 0.44;
-          statusTag = 'SMOKE SWORDS';
-          isCrit = true;
-        } else {
-          rawDmg = 82 + actor.fighter.stats.offense * 0.56;
-          statusTag = 'FINAL SLASH';
-          loreReaction = 'Maitre des Montagnes single-blade finisher';
-          isCrit = true;
-        }
-      } else if (fId === 'hazarillo') {
-        if (chosenAbility.slot === 'attack') {
-          atkCategory = 'physical';
-          rawDmg = 42 + actor.fighter.stats.offense * 0.38;
-        } else if (chosenAbility.slot === 'charged') {
-          atkCategory = 'physical';
-          rawDmg = 56 + actor.fighter.stats.offense * 0.46;
-          statusTag = 'ARMORED ROLL';
-          isCrit = true;
-        } else {
-          atkCategory = 'poison';
-          def.poisonStacks += 1;
-          const acidScale =
-            def.fighter.id === 'slivetireste' || def.fighter.id === 'titran'
-              ? 0.35
-              : Math.max(0.45, 1.25 - def.fighter.stats.defense / 100);
-          rawDmg = (68 + actor.fighter.stats.offense * 0.48) * acidScale;
-          statusTag = def.fighter.id === 'slivetireste' ? 'SUIT BLOCKED ACID' : 'ACID POISON';
-          isCrit = true;
-        }
-      } else if (fId === 'soundwaste') {
-        atkCategory = 'acoustic';
-        if (chosenAbility.slot === 'attack') {
-          rawDmg = 40 + actor.fighter.stats.offense * 0.38;
-        } else if (chosenAbility.slot === 'charged') {
-          rawDmg = 54 + actor.fighter.stats.offense * 0.44;
-          statusTag = 'FOOT THRUST';
-          isCrit = true;
-        } else {
-          rawDmg = 78 + actor.fighter.stats.offense * 0.52;
-          statusTag = '100K BPM';
-          isCrit = true;
-        }
-        if (def.fighter.id === 'slivetireste') {
-          rawDmg *= 1.22;
-          loreReaction = '100,000 BPM shockwaves rattle inside indestructible suit';
-        }
-      } else if (fId === 'don_claire') {
-        atkCategory = 'weapon';
-        if (chosenAbility.slot === 'attack') {
-          if (!enemyHasSight) actor.blendActive = true;
-          rawDmg = 38 + actor.fighter.stats.offense * 0.36;
-          statusTag = actor.blendActive ? 'BLEND' : 'SPOTTED';
-          if (enemyHasSight) loreReaction = 'Blend spotted by enemy X-Ray / 360° sensors';
-        } else if (chosenAbility.slot === 'charged') {
-          rawDmg = 50 + actor.fighter.stats.offense * 0.42;
-          statusTag = 'BAG LUBEG';
-          isCrit = true;
-        } else {
-          rawDmg = 68 + actor.fighter.stats.offense * 0.5;
-          if (def.fighter.id === 'satanstar') {
-            rawDmg *= 1.35;
-            loreReaction = 'Demonic rounds pierce & wound cosmic devil';
+        } else if (fId === 'allen') {
+          atkCategory = 'energy';
+          if (chosenAbility.slot === 'charged') {
+            const boost = Math.min(14, Math.round(actor.storedEnergy * 0.4));
+            rawDmg = baseBalanced + boost;
+            statusTag = 'HEAT VISION';
+            isCrit = true;
+          } else if (chosenAbility.slot === 'ultimate') {
+            const blast = Math.min(24, Math.round(actor.storedEnergy * 0.7));
+            rawDmg = baseBalanced + blast;
+            actor.storedEnergy = 0;
+            statusTag = 'DETONATION';
+            loreReaction = `Vented +${blast} stored solar capacitor damage`;
+            isCrit = true;
+          } else {
+            rawDmg = baseBalanced;
           }
-          statusTag = 'MYSTICAL GUNS';
-          isCrit = true;
-        }
-      } else if (fId === 'slivetireste') {
-        if (chosenAbility.slot === 'attack') {
-          if (def.blendActive || def.smokeActive || def.disguised) {
+        } else if (fId === 'fifiare') {
+          atkCategory = 'fire';
+          if (chosenAbility.slot === 'attack') {
+            rawDmg = baseBalanced;
+            statusTag = '100K FLARE';
+          } else if (chosenAbility.slot === 'charged') {
+            actor.airborneEvade = true;
+            rawDmg = baseBalanced;
+            statusTag = 'FLAME FLIGHT';
+            loreReaction = 'Jet flames propel Fifiare airborne with explosive impact';
+            isCrit = true;
+          } else {
+            isBlefiare = true;
+            actor.blefiareTurns = 2;
+            const heatCost = Math.max(1, Math.round(actor.maxHp * 0.05));
+            actor.hp = Math.max(1, actor.hp - heatCost);
+            rawDmg = baseBalanced * 1.05;
+            statusTag = 'BLEFIARE';
+            loreReaction = `Blue plasma Supernova (-${heatCost} HP heat expenditure)`;
+            isCrit = true;
+          }
+        } else if (fId === 'titran') {
+          atkCategory = 'physical';
+          rawDmg = baseBalanced;
+          if (chosenAbility.slot === 'attack') {
+            actor.shieldHp = Math.min(70, actor.shieldHp + 35);
+            statusTag = 'BASTION +35';
+            loreReaction = 'Bastion Field raises +35 Shield HP';
+          } else if (chosenAbility.slot === 'charged') {
+            statusTag = 'SANCTUARY SLAM';
+            isCrit = true;
+          } else {
+            def.shieldHp = Math.max(0, def.shieldHp - 50);
+            statusTag = 'BOUNDARY PULSE';
+            loreReaction = 'Fair pulse shatters enemy shields (no instant banish)';
+            isCrit = true;
+          }
+        } else if (fId === 'gingson') {
+          rollGingsonWatch(true);
+          if (chosenAbility.slot === 'charged') {
+            const palmHeal = Math.round(actor.maxHp * 0.13);
+            actor.hp = Math.min(actor.maxHp, actor.hp + palmHeal);
+            healAmount += palmHeal;
+            actor.poisonStacks = 0;
+            actor.infiniteLooped = false;
+            atkCategory = 'physical';
+            rawDmg = rollGingsonCoin(baseBalanced, true);
+            statusTag = 'PALM HEAL';
+            loreReaction = `${rngOutcome || 'Watch Roll'} · Palm healed +${palmHeal} HP`;
+            isCrit = true;
+          } else if (chosenAbility.slot === 'ultimate') {
+            atkCategory = 'weapon';
+            const wepName = pickDeadlyWeaponName();
+            rawDmg = baseBalanced * 1.05;
+            statusTag = 'RNG WEAPON';
+            moveLabelOverride = wepName;
+            loreReaction = `${wepName} (Calibrated precision shot · vanishes after hit)`;
+            isCrit = true;
+          } else {
+            rawDmg = rollGingsonCoin(baseBalanced, true);
+            loreReaction = rngOutcome || 'Coin Toss';
+          }
+        } else if (fId === 'satanstar') {
+          if (actor.hp < actor.maxHp * 0.6 && allowKitEffects) {
+            healAmount = Math.round(actor.maxHp * 0.07);
+            actor.hp = Math.min(actor.maxHp, actor.hp + healAmount);
+          }
+          atkCategory = chosenAbility.slot === 'attack' ? 'fire' : 'cosmic';
+          rawDmg = baseBalanced;
+          if (chosenAbility.slot === 'charged') {
+            statusTag = 'SOUL WARP';
+            isCrit = true;
+          } else if (chosenAbility.slot === 'ultimate') {
+            if (!mutators.noHax) {
+              def.infiniteLooped = true;
+              statusTag = 'TEMPORAL SNARE';
+              loreReaction = 'Timed snare queues one 14-damage echo tick';
+            } else {
+              statusTag = 'HELLFIRE BURST';
+              loreReaction = 'No Hax: Temporal Snare converted to pure burst';
+            }
+            isCrit = true;
+          } else {
+            statusTag = 'HELLFIRE';
+          }
+        } else if (fId === 'syphron') {
+          atkCategory = chosenAbility.slot === 'attack' ? 'blade' : 'physical';
+          rawDmg = baseBalanced;
+          if (chosenAbility.slot === 'charged') {
+            healAmount = Math.round(actor.maxHp * 0.13);
+            actor.hp = Math.min(actor.maxHp, actor.hp + healAmount);
+            statusTag = 'NANO-PATCH';
+            loreReaction = `Restored +${healAmount} HP`;
+            isCrit = true;
+          } else if (chosenAbility.slot === 'ultimate') {
+            healAmount = Math.round(actor.maxHp * 0.16);
+            actor.hp = Math.min(actor.maxHp, actor.hp + healAmount);
+            statusTag = 'BIO-REGEN';
+            loreReaction = `Restored +${healAmount} HP & adapted`;
+            isCrit = true;
+          }
+        } else if (fId === 'gigamonit') {
+          enemies.forEach((e) => {
+            if (e.blendActive || e.smokeActive || e.disguised || e.invisibleTurns > 0) {
+              e.exposed = true;
+              e.blendActive = false;
+              e.smokeActive = false;
+              e.disguised = false;
+              e.invisibleTurns = 0;
+            }
+          });
+          atkCategory = 'physical';
+          rawDmg = baseBalanced;
+          if (chosenAbility.slot === 'charged') {
+            def.gravityPinned = true;
+            statusTag = 'GRAVITY PIN';
+            isCrit = true;
+          } else if (chosenAbility.slot === 'ultimate') {
+            def.shieldHp = Math.max(0, def.shieldHp - 45);
+            statusTag = 'SEISMIC';
+            isCrit = true;
+          }
+        } else if (fId === 'hazarillo') {
+          atkCategory = chosenAbility.slot === 'ultimate' ? 'poison' : 'physical';
+          rawDmg = baseBalanced;
+          if (chosenAbility.slot === 'attack') {
+            actor.airborneEvade = true;
+          } else if (chosenAbility.slot === 'charged') {
+            statusTag = 'ARMORED ROLL';
+            isCrit = true;
+          } else if (chosenAbility.slot === 'ultimate') {
+            def.poisonStacks = Math.min(1, def.poisonStacks + 1);
+            statusTag = 'ACID POISON';
+            loreReaction = 'Applied regulated 1-stack corrosive tick';
+            isCrit = true;
+          }
+        } else if (fId === 'don_claire') {
+          atkCategory = 'weapon';
+          rawDmg = baseBalanced;
+          if (chosenAbility.slot === 'attack') {
+            if (!enemyHasSight) {
+              actor.blendActive = true;
+              actor.invisibleTurns = 1;
+              statusTag = 'HIDE & SEEK';
+              loreReaction = 'Blends into light — Hide & Seek erases presence';
+            } else {
+              actor.blendActive = false;
+              actor.invisibleTurns = 0;
+              statusTag = 'SPOTTED';
+            }
+          } else if (chosenAbility.slot === 'charged') {
+            armorBypassRatio = 0.25;
+            if (actor.blendActive || actor.invisibleTurns > 0) {
+              rawDmg *= 1.12;
+            }
+            statusTag = 'BAG LUBEG';
+            loreReaction = 'Summons hidden weapons directly through hands & feet';
+            isCrit = true;
+          } else {
+            nonPhaseable = true;
+            armorBypassRatio = 0.28;
+            def.untouchableTurns = 0;
+            if (def.fighter.id === 'satanstar') rawDmg *= 1.12;
+            statusTag = 'MYSTICAL GUNS';
+            loreReaction = 'Non-phaseable demonic rounds pierce guard & phasing';
+            isCrit = true;
+          }
+        } else if (fId === 'slivetireste') {
+          if (def.blendActive || def.smokeActive || def.disguised || def.invisibleTurns > 0) {
             def.blendActive = false;
             def.smokeActive = false;
             def.disguised = false;
+            def.invisibleTurns = 0;
             def.exposed = true;
-            loreReaction = 'X-Ray & Microwaves expose concealment!';
           }
-          actor.holoTraps += 1;
-          atkCategory = 'energy';
-          rawDmg = 34 + actor.fighter.stats.tactics * 0.3;
-          statusTag = 'SCANNED';
-        } else if (chosenAbility.slot === 'charged') {
-          atkCategory = 'energy';
-          rawDmg = 46 + actor.fighter.stats.tactics * 0.36;
-          actor.holoTraps += 1;
-          statusTag = def.fighter.id === 'soundwaste' ? 'SHOCK WHIP' : 'WHIPLASH';
-          if (def.fighter.id === 'soundwaste') {
-            rawDmg *= 1.25;
-            loreReaction = 'Shock Whiplash disrupts mech speakers';
+          if (chosenAbility.slot === 'attack') {
+            atkCategory = 'energy';
+            actor.holoTraps = Math.min(2, actor.holoTraps + 1);
+            rawDmg = baseBalanced;
+            statusTag = 'SCANNED';
+          } else if (chosenAbility.slot === 'charged') {
+            const vsFire = def.fighter.id === 'fifiare' || def.fighter.id === 'satanstar';
+            const vsBio = def.fighter.id === 'syphron' || def.fighter.id === 'hazarillo';
+            atkCategory = vsBio ? 'fire' : 'energy';
+            rawDmg =
+              baseBalanced * (def.fighter.id === 'soundwaste' ? 1.12 : vsFire ? 1.14 : 1);
+            statusTag =
+              def.fighter.id === 'soundwaste'
+                ? 'SHOCK WHIP'
+                : vsFire
+                  ? 'COLDSNAP WHIP'
+                  : vsBio
+                    ? 'INCINERATE WHIP'
+                    : 'ARC WHIPLASH';
+            isCrit = true;
+          } else {
+            atkCategory = 'physical';
+            rawDmg = baseBalanced + actor.holoTraps * 6;
+            actor.holoTraps = 0;
+            statusTag = 'HOLO TRAP';
+            isCrit = true;
           }
-          isCrit = true;
+        } else if (fId === 'soundwaste') {
+          atkCategory = 'acoustic';
+          rawDmg = baseBalanced;
+          if (chosenAbility.slot === 'charged') {
+            actor.airborneEvade = true;
+            statusTag = 'FOOT THRUST';
+            isCrit = true;
+          } else if (chosenAbility.slot === 'ultimate') {
+            armorBypassRatio = 0.25;
+            if (def.fighter.id === 'slivetireste') rawDmg *= 1.1;
+            statusTag = '100K BPM';
+            isCrit = true;
+          }
+        } else if (fId === 'takame_eudoki') {
+          atkCategory = 'blade';
+          rawDmg = baseBalanced;
+          if (chosenAbility.slot === 'attack') {
+            if (!enemyHasSight) actor.smokeActive = true;
+            statusTag = actor.smokeActive ? 'SMOKE VEIL' : 'ONE SWORD';
+          } else if (chosenAbility.slot === 'charged') {
+            actor.airborneEvade = true;
+            statusTag = 'SMOKE SWORDS';
+            isCrit = true;
+          } else {
+            statusTag = 'FINAL SLASH';
+            isCrit = true;
+          }
         } else {
-          atkCategory = 'physical';
-          rawDmg = 66 + actor.fighter.stats.tactics * 0.46;
-          actor.holoTraps = 0;
-          statusTag = 'HOLO TRAP';
-          loreReaction = 'Pre-placed battlefield holo-bombs detonate!';
-          isCrit = true;
+          // Morphing (Balanced Fight — Opponent Copycat)
+          copiedSigil = def.fighter.sigil;
+          actor.copiedTargetId = def.fighter.id;
+          actor.copiedSigil = copiedSigil;
+          atkCategory = getMimicCategory(def.fighter.id);
+          rawDmg = baseBalanced * (actor.disguised ? 1.1 : 1);
+          if (chosenAbility.slot === 'attack') {
+            moveLabelOverride = `Copied: ${def.fighter.kit[1]?.name || 'Strike'}`;
+            statusTag = 'COPIED FORM';
+            loreReaction = `Mirrors ${def.fighter.shortLabel}'s ${atkCategory} stance`;
+          } else if (chosenAbility.slot === 'charged') {
+            if (!enemyHasSight) actor.disguised = true;
+            moveLabelOverride = `Mirrored: ${def.fighter.kit[2]?.name || 'Technique'}`;
+            statusTag = actor.disguised ? 'COPIED SKILL' : 'EXPOSED';
+            loreReaction = `Copies ${def.fighter.shortLabel}'s signature Charged technique`;
+            isCrit = true;
+          } else {
+            armorBypassRatio = 0.25;
+            moveLabelOverride = `Perfect Mirror: ${def.fighter.kit[3]?.name || 'Ultimate'}`;
+            statusTag = 'PERFECT MIRROR';
+            loreReaction = `Unleashes mirrored copy of ${def.fighter.shortLabel}'s Ultimate!`;
+            isCrit = true;
+          }
         }
       } else {
-        // Morphing (Infiltrator — physical & voice copy only)
-        atkCategory = 'physical';
-        if (chosenAbility.slot === 'attack') {
-          rawDmg = 28 + actor.fighter.stats.offense * 0.32;
-        } else if (chosenAbility.slot === 'charged') {
-          if (!enemyHasSight) actor.disguised = true;
-          rawDmg = 38 + actor.fighter.stats.offense * 0.36;
-          statusTag = actor.disguised ? 'MIMIC' : 'EXPOSED';
-          if (enemyHasSight) loreReaction = 'X-Ray / 360° tracking pierces physical disguise';
-          isCrit = true;
+        // Canon Lore Execution (supports High Volatility swing & No Hax Ultimate preservation)
+        if (fId === 'anti_zero') {
+          atkCategory = 'cosmic';
+          if (!allowCanonHax) {
+            rawDmg = (chosenAbility.slot === 'ultimate' ? 68 : chosenAbility.slot === 'charged' ? 50 : 34) * swingFactor;
+            statusTag = chosenAbility.slot === 'ultimate' ? 'ZERO COLLAPSE' : 'NO-HAX STRIKE';
+            loreReaction = 'No Hax active — anomaly scaled to standard physical laws';
+            isCrit = chosenAbility.slot !== 'attack';
+          } else if (chosenAbility.slot === 'attack') {
+            rawDmg = def.fighter.id === 'satanstar' ? 86 : 360;
+            statusTag = 'RULE BREAK';
+            loreReaction = 'Violates physics, chemistry & biology';
+            isCrit = true;
+          } else if (chosenAbility.slot === 'charged') {
+            rawDmg = def.fighter.id === 'satanstar' ? 114 : 620;
+            statusTag = 'LOGIC VOID';
+            loreReaction = 'Charged logic violation overrides defenses';
+            isCrit = true;
+          } else {
+            rawDmg = def.fighter.id === 'satanstar' ? 148 : 999;
+            statusTag = 'PLOT DEFIED';
+            loreReaction = 'Surpasses spatial, multiversal & plot limits';
+            isCrit = true;
+          }
+        } else if (fId === 'satanstar') {
+          if (actor.hp < actor.maxHp * 0.72 && allowKitEffects) {
+            healAmount = Math.round(actor.maxHp * (allowCanonHax ? 0.12 : 0.07));
+            actor.hp = Math.min(actor.maxHp, actor.hp + healAmount);
+          }
+          if (chosenAbility.slot === 'attack' || !allowCanonHax) {
+            atkCategory = chosenAbility.slot === 'ultimate' ? 'cosmic' : 'fire';
+            const noHaxBase =
+              chosenAbility.slot === 'ultimate'
+                ? 84 + actor.fighter.stats.offense * 0.52
+                : chosenAbility.slot === 'charged'
+                  ? 64 + actor.fighter.stats.offense * 0.44
+                  : 52 + actor.fighter.stats.offense * 0.42;
+            rawDmg = noHaxBase * swingFactor;
+            statusTag = chosenAbility.slot === 'ultimate' ? 'HELL TROOPS' : 'HELLFIRE';
+          } else if (chosenAbility.slot === 'charged') {
+            atkCategory = 'cosmic';
+            rawDmg = (78 + actor.fighter.stats.hax * 0.58) * swingFactor;
+            statusTag = 'SOUL WARP';
+            loreReaction = 'Reality, Soul & Dimensional manipulation strike';
+            isCrit = true;
+          } else {
+            atkCategory = 'cosmic';
+            rawDmg = (104 + actor.fighter.stats.hax * 0.68) * swingFactor;
+            if (def.fighter.id !== 'anti_zero' && rng() < 0.76) {
+              def.infiniteLooped = true;
+              statusTag = 'LOOPED';
+              loreReaction = 'Infinite Loop + devil-surpassing troops';
+            } else {
+              statusTag = 'HELL TROOPS';
+            }
+            isCrit = true;
+          }
+          if (def.fighter.id === 'alkefor' && allowCanonHax) {
+            rawDmg *= 1.28;
+            loreReaction = 'Magic Absorption counters Alkefor sorcery';
+          }
+        } else if (fId === 'fifiare') {
+          atkCategory = 'fire';
+          if (chosenAbility.slot === 'attack') {
+            rawDmg = (52 + actor.fighter.stats.offense * 0.45) * swingFactor;
+            statusTag = '100K FLARE';
+            loreReaction = 'Selectively heats target air beyond 100,000°C';
+          } else if (chosenAbility.slot === 'charged') {
+            actor.airborneEvade = true;
+            rawDmg = (72 + actor.fighter.stats.offense * 0.54) * swingFactor;
+            statusTag = 'FLAME FLIGHT';
+            loreReaction = 'High-speed jet flames detonate a concentrated fireball';
+            isCrit = true;
+          } else {
+            isBlefiare = true;
+            actor.blefiareTurns = 2;
+            const heatCost = Math.max(1, Math.round(actor.maxHp * 0.08));
+            actor.hp = Math.max(1, actor.hp - heatCost);
+            rawDmg = (114 + actor.fighter.stats.hax * 0.65) * swingFactor;
+            statusTag = 'BLEFIARE';
+            loreReaction = `Blue plasma Supernova! (-${heatCost} HP cooling expenditure)`;
+            isCrit = true;
+          }
+        } else if (fId === 'titran') {
+          if (chosenAbility.slot === 'attack') {
+            actor.shieldHp += 85;
+            // In 5v5/team battles, Titran's Protective Force Field shields allied squadmates too!
+            const allies = (actor.side === 'A' ? statesA : statesB).filter((s) => s.alive && s.idx !== actor.idx);
+            if (allies.length > 0) {
+              const lowestAlly = allies.reduce((b, c) => (c.hp / c.maxHp < b.hp / b.maxHp ? c : b), allies[0]);
+              lowestAlly.shieldHp = Math.min(120, lowestAlly.shieldHp + 45);
+            }
+            rawDmg = (40 + actor.fighter.stats.offense * 0.32) * swingFactor;
+            statusTag = 'FORCE FIELD';
+            loreReaction = allies.length > 0 ? 'Protective Force Field shields Titran & allies' : 'Shields sanctuary while sparing small life';
+          } else if (chosenAbility.slot === 'charged') {
+            atkCategory = 'physical';
+            rawDmg = (58 + actor.fighter.stats.offense * 0.42) * swingFactor;
+            statusTag = 'AUTHORITY';
+            loreReaction = 'Territorial Authority presses intruder';
+            isCrit = true;
+          } else if (allowCanonHax && def.fighter.id !== 'training_dummy') {
+            atkCategory = 'banish';
+            const banishChance =
+              def.fighter.id === 'anti_zero'
+                ? 0.05
+                : def.fighter.id === 'satanstar'
+                  ? 0.34
+                  : def.fighter.id === 'gingson'
+                    ? 0.45
+                    : 0.94;
+            if (rng() < banishChance) {
+              def.hp = 0;
+              def.alive = false;
+              def.banished = true;
+              banishedVictory = true;
+              strikeIsBanish = true;
+              rawDmg = def.maxHp;
+              statusTag = 'BANISHED';
+              loreReaction = 'Effortlessly expelled from protected territory';
+              isCrit = true;
+            } else {
+              rawDmg = 72 + actor.fighter.stats.offense * 0.48;
+              statusTag = 'AUTHORITY';
+              loreReaction = `${def.fighter.shortLabel} resists full banishment`;
+              isCrit = true;
+            }
+          } else {
+            atkCategory = 'banish';
+            rawDmg = 94 + actor.fighter.stats.offense * 0.52;
+            statusTag = 'BANISH PULSE';
+            isCrit = true;
+          }
+        } else if (fId === 'gingson') {
+          if (allowCanonHax) {
+            rollGingsonWatch(false);
+          }
+          if (chosenAbility.slot === 'ultimate' && allowCanonHax) {
+            atkCategory = 'weapon';
+            actor.deadlyWeaponUsed = true;
+            const wepName = pickDeadlyWeaponName();
+            moveLabelOverride = wepName;
+            if (def.fighter.id === 'training_dummy') {
+              rawDmg = 280 + actor.fighter.stats.offense * 0.9;
+              statusTag = 'ONE-HIT WEAPON';
+              loreReaction = `${rngOutcome || 'Watch Gamble'} · ${wepName} strikes Dummy!`;
+              isCrit = true;
+            } else if (def.untouchableTurns > 0 || def.fighter.id === 'anti_zero' || def.fighter.id === 'titran') {
+              rawDmg = def.fighter.id === 'titran' ? 12 : 26;
+              statusTag = 'WHIFFED';
+              loreReaction =
+                def.fighter.id === 'titran'
+                  ? `${wepName} cannot pierce Titran absolute indestructibility`
+                  : `${wepName} cannot kill untouchable/rule-breaking target`;
+            } else {
+              rawDmg = def.maxHp + 200;
+              oneHitVictory = true;
+              strikeIsOneHit = true;
+              statusTag = 'ONE-HIT KILL';
+              loreReaction = `${wepName} ends target in a single hit before vanishing!`;
+              isCrit = true;
+            }
+          } else if (chosenAbility.slot === 'charged') {
+            const palmHeal = Math.round(actor.maxHp * 0.24);
+            actor.hp = Math.min(actor.maxHp, actor.hp + palmHeal);
+            healAmount += palmHeal;
+            actor.poisonStacks = 0;
+            actor.infiniteLooped = false;
+            atkCategory = 'physical';
+            rawDmg = rollGingsonCoin(38 + actor.fighter.stats.offense * 0.36, false);
+            statusTag = 'PALM HEAL';
+            loreReaction = `${rngOutcome || 'Coin Roll'} · Palm healed +${palmHeal} HP & purged curses`;
+            isCrit = true;
+          } else {
+            atkCategory = rng() < 0.5 ? 'energy' : 'physical';
+            rawDmg = rollGingsonCoin(44 + actor.fighter.stats.offense * 0.4, false);
+            if (!statusTag) statusTag = 'COIN FLIP';
+            loreReaction = rngOutcome || 'Random Coin Toss';
+          }
+        } else if (fId === 'allen') {
+          atkCategory = 'energy';
+          if (chosenAbility.slot === 'attack') {
+            rawDmg = 46 + actor.fighter.stats.offense * 0.42;
+          } else if (chosenAbility.slot === 'charged') {
+            actor.airborneEvade = true;
+            rawDmg = 56 + actor.fighter.stats.offense * 0.48 + actor.storedEnergy * 0.25;
+            statusTag = 'HEAT VISION';
+            isCrit = true;
+          } else {
+            rawDmg = 86 + actor.storedEnergy * 0.95 + actor.fighter.stats.offense * 0.5;
+            actor.storedEnergy = 0;
+            statusTag = 'DETONATION';
+            loreReaction = 'Releases all stored energy in a solar detonation!';
+            isCrit = true;
+          }
+        } else if (fId === 'gigamonit') {
+          enemies.forEach((e) => {
+            if (e.blendActive || e.smokeActive || e.disguised || e.invisibleTurns > 0) {
+              e.exposed = true;
+              e.blendActive = false;
+              e.smokeActive = false;
+              e.disguised = false;
+              e.invisibleTurns = 0;
+            }
+          });
+          atkCategory = 'physical';
+          if (chosenAbility.slot === 'attack') {
+            rawDmg = 48 + actor.fighter.stats.offense * 0.44;
+          } else if (chosenAbility.slot === 'charged') {
+            def.gravityPinned = true;
+            rawDmg = 64 + actor.fighter.stats.offense * 0.5;
+            statusTag = 'GRAVITY PIN';
+            loreReaction = "Dominator's Domain + 360° vision pins target";
+            isCrit = true;
+          } else {
+            rawDmg = 94 + actor.fighter.stats.offense * 0.64;
+            def.shieldHp = Math.max(0, def.shieldHp - 90);
+            statusTag = 'SEISMIC';
+            loreReaction = "Conqueror's Impact shatters barriers";
+            isCrit = true;
+          }
+        } else if (fId === 'syphron') {
+          if (chosenAbility.slot === 'attack') {
+            atkCategory = 'blade';
+            rawDmg = 42 + actor.fighter.stats.offense * 0.4;
+          } else if (chosenAbility.slot === 'charged') {
+            healAmount = Math.round(actor.maxHp * 0.2);
+            actor.hp = Math.min(actor.maxHp, actor.hp + healAmount);
+            atkCategory = 'physical';
+            rawDmg = 48 + actor.fighter.stats.offense * 0.4;
+            statusTag = 'REPAIR SUIT';
+            loreReaction = `Mechanical Repair Suit restored +${healAmount} HP`;
+            isCrit = true;
+          } else {
+            healAmount = Math.round(actor.maxHp * 0.28);
+            actor.hp = Math.min(actor.maxHp, actor.hp + healAmount);
+            atkCategory = 'physical';
+            rawDmg = 62 + actor.fighter.stats.offense * 0.46;
+            statusTag = 'REGEN + ADAPT';
+            loreReaction = `Biological Regeneration restored +${healAmount} HP`;
+            isCrit = true;
+          }
+        } else if (fId === 'alkefor') {
+          atkCategory = 'magic';
+          if (chosenAbility.slot === 'attack') {
+            rawDmg = 46 + actor.fighter.stats.tactics * 0.38;
+            statusTag = 'SORCERY';
+          } else if (chosenAbility.slot === 'charged') {
+            armorBypassRatio = 0.3;
+            rawDmg = 66 + actor.fighter.stats.tactics * 0.48;
+            statusTag = 'CHECKMATE';
+            loreReaction = 'Undefeated chess foresight pierces defense';
+            isCrit = true;
+          } else {
+            rawDmg = 88 + actor.fighter.stats.tactics * 0.58;
+            statusTag = 'ROYAL SEAL';
+            loreReaction = 'Invokes Royal Owner of Titran command wave';
+            isCrit = true;
+          }
+        } else if (fId === 'takame_eudoki') {
+          atkCategory = 'blade';
+          if (chosenAbility.slot === 'attack') {
+            if (!enemyHasSight) actor.smokeActive = true;
+            rawDmg = 44 + actor.fighter.stats.offense * 0.38;
+            statusTag = actor.smokeActive ? 'SMOKE VEIL' : 'ONE SWORD';
+          } else if (chosenAbility.slot === 'charged') {
+            actor.airborneEvade = true;
+            rawDmg = 58 + actor.fighter.stats.offense * 0.44;
+            statusTag = 'SMOKE SWORDS';
+            isCrit = true;
+          } else {
+            rawDmg = 82 + actor.fighter.stats.offense * 0.56;
+            statusTag = 'FINAL SLASH';
+            loreReaction = 'Maitre des Montagnes single-blade finisher';
+            isCrit = true;
+          }
+        } else if (fId === 'hazarillo') {
+          if (chosenAbility.slot === 'attack') {
+            atkCategory = 'physical';
+            actor.airborneEvade = true;
+            rawDmg = (42 + actor.fighter.stats.offense * 0.38) * swingFactor;
+          } else if (chosenAbility.slot === 'charged') {
+            atkCategory = 'physical';
+            rawDmg = (56 + actor.fighter.stats.offense * 0.46) * swingFactor;
+            statusTag = 'ARMORED ROLL';
+            isCrit = true;
+          } else {
+            atkCategory = 'poison';
+            def.poisonStacks += 1;
+            const acidScale =
+              def.fighter.id === 'slivetireste' || def.fighter.id === 'titran'
+                ? 0.35
+                : Math.max(0.45, 1.25 - def.fighter.stats.defense / 100);
+            rawDmg = (68 + actor.fighter.stats.offense * 0.48) * acidScale * swingFactor;
+            statusTag = def.fighter.id === 'slivetireste' ? 'SUIT BLOCKED ACID' : 'ACID POISON';
+            isCrit = true;
+          }
+        } else if (fId === 'soundwaste') {
+          atkCategory = 'acoustic';
+          if (chosenAbility.slot === 'attack') {
+            rawDmg = (40 + actor.fighter.stats.offense * 0.38) * swingFactor;
+          } else if (chosenAbility.slot === 'charged') {
+            actor.airborneEvade = true;
+            rawDmg = (54 + actor.fighter.stats.offense * 0.44) * swingFactor;
+            statusTag = 'FOOT THRUST';
+            isCrit = true;
+          } else {
+            rawDmg = (78 + actor.fighter.stats.offense * 0.52) * swingFactor;
+            statusTag = '100K BPM';
+            isCrit = true;
+          }
+          if (def.fighter.id === 'slivetireste') {
+            rawDmg *= 1.22;
+            loreReaction = '100,000 BPM shockwaves rattle inside indestructible suit';
+          }
+        } else if (fId === 'don_claire') {
+          atkCategory = 'weapon';
+          if (chosenAbility.slot === 'attack') {
+            if (!enemyHasSight) {
+              actor.blendActive = true;
+              actor.invisibleTurns = 1;
+              statusTag = 'HIDE & SEEK';
+              loreReaction = 'Blends into light — Hide & Seek erases presence from enemy eyes';
+            } else {
+              actor.blendActive = false;
+              actor.invisibleTurns = 0;
+              statusTag = 'SPOTTED';
+              loreReaction = 'Blend spotted by enemy X-Ray / 360° sensors';
+            }
+            rawDmg = (42 + actor.fighter.stats.offense * 0.38) * swingFactor;
+          } else if (chosenAbility.slot === 'charged') {
+            armorBypassRatio = 0.28;
+            rawDmg = (54 + actor.fighter.stats.offense * 0.44) * (actor.blendActive || actor.invisibleTurns > 0 ? 1.15 : 1) * swingFactor;
+            statusTag = 'BAG LUBEG';
+            loreReaction = 'Summons hidden blades & guns directly through hands & feet';
+            isCrit = true;
+          } else {
+            nonPhaseable = true;
+            armorBypassRatio = 0.35;
+            def.untouchableTurns = 0;
+            rawDmg = (74 + actor.fighter.stats.offense * 0.52) * swingFactor;
+            if (def.fighter.id === 'satanstar') {
+              rawDmg *= 1.38;
+              loreReaction = 'Non-phaseable demonic rounds pierce & wound cosmic devil!';
+            } else {
+              loreReaction = 'Infinite-ammo Mystical rounds cannot be phased through';
+            }
+            statusTag = 'MYSTICAL GUNS';
+            isCrit = true;
+          }
+        } else if (fId === 'slivetireste') {
+          if (chosenAbility.slot === 'attack') {
+            if (def.blendActive || def.smokeActive || def.disguised || def.invisibleTurns > 0) {
+              def.blendActive = false;
+              def.smokeActive = false;
+              def.disguised = false;
+              def.invisibleTurns = 0;
+              def.exposed = true;
+              loreReaction = 'X-Ray & Microwaves expose concealment!';
+            }
+            actor.holoTraps += 1;
+            atkCategory = 'energy';
+            rawDmg = 34 + actor.fighter.stats.tactics * 0.3;
+            statusTag = 'SCANNED';
+          } else if (chosenAbility.slot === 'charged') {
+            const vsFire = def.fighter.id === 'fifiare' || def.fighter.id === 'satanstar';
+            const vsBio = def.fighter.id === 'syphron' || def.fighter.id === 'hazarillo';
+            atkCategory = vsBio ? 'fire' : 'energy';
+            rawDmg = 46 + actor.fighter.stats.tactics * 0.36 + (vsFire ? 14 : 0);
+            actor.holoTraps += 1;
+            if (def.fighter.id === 'soundwaste') {
+              rawDmg *= 1.25;
+              statusTag = 'SHOCK WHIP';
+              loreReaction = 'Shock Whiplash disrupts mech speakers';
+            } else if (vsFire) {
+              rawDmg *= 1.24;
+              statusTag = 'COLDSNAP WHIP';
+              loreReaction = 'Coldsnap cryogenic whip chills living flames!';
+            } else if (vsBio) {
+              statusTag = 'INCINERATE WHIP';
+              loreReaction = 'Incinerate whip scorches biological armor';
+            } else {
+              statusTag = 'WHIPLASH';
+            }
+            isCrit = true;
+          } else {
+            atkCategory = 'physical';
+            rawDmg = 66 + actor.fighter.stats.tactics * 0.46 + actor.holoTraps * 6;
+            actor.holoTraps = 0;
+            statusTag = 'HOLO TRAP';
+            loreReaction = 'Pre-placed battlefield holo-bombs detonate!';
+            isCrit = true;
+          }
         } else {
-          rawDmg = 52 + actor.fighter.stats.offense * 0.42;
-          statusTag = 'IMPERSONATE';
-          loreReaction = 'Form copied without superpowers or durability';
-          isCrit = true;
+          // Morphing (Lore Canon: Physical Form + Opponent Strike Style Copycat!)
+          copiedSigil = def.fighter.sigil;
+          actor.copiedTargetId = def.fighter.id;
+          actor.copiedSigil = copiedSigil;
+          atkCategory = getMimicCategory(def.fighter.id);
+          const mirroredOffense = Math.max(
+            actor.fighter.stats.offense,
+            Math.round(actor.fighter.stats.offense * 0.55 + def.fighter.stats.offense * 0.45)
+          );
+          if (chosenAbility.slot === 'attack') {
+            rawDmg = 36 + mirroredOffense * 0.36;
+            moveLabelOverride = `Copied: ${def.fighter.kit[1]?.name || 'Morph Strike'}`;
+            statusTag = 'COPIED FORM';
+            loreReaction = `Morphs into ${def.fighter.shortLabel} & mirrors ${atkCategory} strikes`;
+          } else if (chosenAbility.slot === 'charged') {
+            if (!enemyHasSight) actor.disguised = true;
+            rawDmg = 48 + mirroredOffense * 0.42;
+            moveLabelOverride = `Mirrored: ${def.fighter.kit[2]?.name || 'Technique'}`;
+            statusTag = actor.disguised ? 'COPIED SKILL' : 'EXPOSED';
+            loreReaction = enemyHasSight
+              ? 'X-Ray / 360° tracking spots disguise, yet mirrored attack connects'
+              : `Copies ${def.fighter.shortLabel}'s voice & Charged technique`;
+            isCrit = true;
+          } else {
+            rawDmg = 64 + mirroredOffense * 0.48;
+            moveLabelOverride = `Perfect Mirror: ${def.fighter.kit[3]?.name || 'Ultimate'}`;
+            statusTag = 'PERFECT MIRROR';
+            loreReaction = `Unleashes mirrored copy of ${def.fighter.shortLabel}'s Ultimate!`;
+            isCrit = true;
+          }
         }
       }
 
-      // --- Defender Canon Mitigation / Reactions ---
-      let finalDmg = rawDmg * multDmg;
+      // High Volatility extra crit spike across BOTH Lore Canon and Balanced Fight
+      if (mutators.highVolatility && !strikeIsBanish && !strikeIsOneHit && rng() < 0.24) {
+        rawDmg *= 1.28;
+        isCrit = true;
+      }
+
+      // --- Defender Mitigation / Dodge / Reactions ---
+      let finalDmg = rawDmg * (isBalancedMode ? (mutators.suddenDeath ? 1.4 : 1) * actor.powerUpBoost : multDmg);
+      let wasDodged = false;
 
       const atkSeesAll =
         fId === 'gigamonit' || fId === 'slivetireste' || fId === 'anti_zero' || fId === 'satanstar';
-      if (!atkSeesAll && (def.blendActive || def.smokeActive) && rng() < 0.4) {
-        finalDmg *= 0.25;
-        loreReaction = def.blendActive
-          ? `${def.fighter.shortLabel} evades via Blend + Hide and Seek`
-          : `${def.fighter.shortLabel} slips inside Indestructible Smoke`;
-      }
 
-      if (strikeIsBanish || strikeIsOneHit) {
-        // Instant banishment or One-Use Deadly Weapon bypasses standard defense mitigation
-      } else if (def.untouchableTurns > 0 && fId !== 'anti_zero' && atkCategory !== 'banish') {
-        finalDmg = 0;
-        def.untouchableTurns -= 1;
-        statusTag = 'UNTOUCHABLE';
-        loreReaction = `${def.fighter.shortLabel} is Untouchable from Watch roll`;
-      } else if (def.fighter.id === 'titran' && allowCanonHax && fId !== 'anti_zero') {
-        def.ultCharge = Math.min(100, def.ultCharge + 14);
-        if (atkCategory === 'energy' || atkCategory === 'acoustic' || atkCategory === 'magic') {
-          finalDmg *= 0.08;
-          statusTag = 'FORCE IMMUNE';
-          loreReaction = 'Titran Force Immunity negates attack!';
-        } else if (atkCategory === 'poison') {
+      // 1) Active Evade / Dodge Reactions (Gigamonit 360° Dodge, Don Claire Hide & Seek, Gingson Invisibility, Flight, Danger Sense, Chess Counter)
+      if (!strikeIsBanish && !strikeIsOneHit && fId !== 'anti_zero' && def.fighter.id !== 'training_dummy') {
+        if (def.fighter.id === 'gigamonit' && !def.infiniteLooped) {
+          const dodgeChance = isBalancedMode ? 0.22 : 0.38;
+          if (rng() < dodgeChance) {
+            wasDodged = true;
+            finalDmg = 0;
+            def.ultCharge = Math.min(100, def.ultCharge + 10);
+            statusTag = 'DODGED';
+            loreReaction = `${def.fighter.shortLabel} dodges via Tri-Ocular 360° tracking!`;
+          }
+        } else if (!wasDodged && def.invisibleTurns > 0 && !atkSeesAll) {
+          def.invisibleTurns = Math.max(0, def.invisibleTurns - 1);
+          const invisEvadeChance =
+            def.fighter.id === 'don_claire'
+              ? isBalancedMode
+                ? 0.28
+                : 0.46
+              : isBalancedMode
+                ? 0.36
+                : 0.68;
+          if (rng() < invisEvadeChance) {
+            wasDodged = true;
+            finalDmg = 0;
+            statusTag = def.fighter.id === 'don_claire' ? 'HIDE & SEEK' : 'DODGED';
+            loreReaction =
+              def.fighter.id === 'don_claire'
+                ? 'Blend + Hide & Seek: attacker fails to notice Don Claire!'
+                : `${def.fighter.shortLabel} vanishes via Watch Invisibility!`;
+          }
+        } else if (!wasDodged && def.airborneEvade) {
+          def.airborneEvade = false;
+          if (rng() < (isBalancedMode ? 0.16 : 0.28)) {
+            wasDodged = true;
+            finalDmg = 0;
+            statusTag = 'DODGED';
+            loreReaction = `${def.fighter.shortLabel} evades mid-flight!`;
+          }
+        } else if (!wasDodged && def.fighter.id === 'slivetireste' && rng() < (isBalancedMode ? 0.15 : 0.22)) {
+          wasDodged = true;
           finalDmg = 0;
-          statusTag = 'INDESTRUCTIBLE';
+          def.ultCharge = Math.min(100, def.ultCharge + 8);
+          statusTag = 'DANGER SENSE';
+          loreReaction = 'Microwave receivers sense hostile hand movement in advance!';
+        } else if (!wasDodged && def.fighter.id === 'alkefor' && !isBalancedMode && rng() < 0.24) {
+          wasDodged = true;
+          finalDmg = 0;
+          def.ultCharge = Math.min(100, def.ultCharge + 8);
+          statusTag = 'CHESS READ';
+          loreReaction = 'Alkefor predicts strike trajectory 3 moves ahead!';
+        } else if (
+          !wasDodged &&
+          !atkSeesAll &&
+          (def.blendActive || def.smokeActive || def.disguised) &&
+          rng() < (isBalancedMode ? 0.2 : 0.4)
+        ) {
+          finalDmg *= isBalancedMode ? 0.65 : 0.25;
+          loreReaction = def.blendActive
+            ? `${def.fighter.shortLabel} slips strike via Blend`
+            : def.disguised
+              ? `${def.fighter.shortLabel} slips strike via Copied Form Feint`
+              : `${def.fighter.shortLabel} slips inside Smoke Veil`;
+        }
+      }
+
+      if (!wasDodged) {
+        if (isBalancedMode) {
+          if (def.fighter.id === 'titran') {
+            def.ultCharge = Math.min(100, def.ultCharge + 8);
+            finalDmg *= 1 - 0.18 * (1 - armorBypassRatio);
+          } else if (def.fighter.id === 'allen' && (atkCategory === 'energy' || atkCategory === 'fire' || atkCategory === 'acoustic')) {
+            const absorbed = Math.round(finalDmg * 0.25);
+            def.storedEnergy = Math.min(35, def.storedEnergy + absorbed);
+            def.ultCharge = Math.min(100, def.ultCharge + 10);
+            finalDmg *= 0.8;
+          } else if (def.fighter.id === 'fifiare' && atkCategory === 'fire') {
+            const fireHeal = Math.round(def.maxHp * 0.04);
+            def.hp = Math.min(def.maxHp, def.hp + fireHeal);
+            def.ultCharge = Math.min(100, def.ultCharge + 14);
+            finalDmg *= 0.72;
+            statusTag = 'ABSORBED HEAT';
+            loreReaction = 'Fifiare absorbs incoming fire & heat!';
+          } else if (def.fighter.id === 'soundwaste' && atkCategory === 'acoustic') {
+            finalDmg *= 0.45;
+            statusTag = 'SOUND IMMUNE';
+          } else if (def.fighter.id === 'syphron') {
+            if (def.adaptedKinds.has(atkCategory)) {
+              finalDmg *= 1 - 0.2 * (1 - armorBypassRatio);
+              statusTag = statusTag || 'ADAPTED';
+            } else if (finalDmg < def.hp) {
+              def.adaptedKinds.add(atkCategory);
+            }
+          } else if (def.fighter.id === 'hazarillo' && (atkCategory === 'physical' || atkCategory === 'blade' || atkCategory === 'weapon')) {
+            def.ultCharge = Math.min(100, def.ultCharge + 8);
+            finalDmg *= 1 - 0.18 * (1 - armorBypassRatio);
+          } else if (def.fighter.id === 'satanstar' && atkCategory === 'magic') {
+            finalDmg *= 1 - 0.15 * (1 - armorBypassRatio);
+          }
+
+          if (def.painResistTurns > 0) {
+            def.painResistTurns -= 1;
+            finalDmg *= 0.78;
+          }
+
+          if (def.shieldHp > 0 && finalDmg > 0) {
+            const effectiveShield = def.shieldHp * (1 - armorBypassRatio);
+            const blocked = Math.min(effectiveShield, finalDmg);
+            def.shieldHp = Math.max(0, def.shieldHp - blocked);
+            finalDmg -= blocked * 0.75;
+          }
+
+          const defMit = Math.max(0.68, 1.12 - (def.fighter.stats.defense * (1 - armorBypassRatio)) / 220);
+          finalDmg *= defMit;
         } else {
-          finalDmg *= 0.24;
-          loreReaction = 'Impenetrable solid metal absorbs impact';
+          if (strikeIsBanish || strikeIsOneHit) {
+            // Instant banishment or One-Use Deadly Weapon bypasses standard defense mitigation
+          } else if (def.untouchableTurns > 0 && fId !== 'anti_zero' && atkCategory !== 'banish' && !nonPhaseable) {
+            finalDmg = 0;
+            def.untouchableTurns -= 1;
+            statusTag = 'UNTOUCHABLE';
+            loreReaction = `${def.fighter.shortLabel} is Untouchable from Watch roll`;
+          } else if (def.fighter.id === 'titran' && allowCanonHax && fId !== 'anti_zero') {
+            def.ultCharge = Math.min(100, def.ultCharge + 14);
+            if (atkCategory === 'energy' || atkCategory === 'fire' || atkCategory === 'acoustic' || atkCategory === 'magic') {
+              finalDmg *= 0.08;
+              statusTag = 'FORCE IMMUNE';
+              loreReaction = 'Titran Force Immunity negates thermal/energy force!';
+            } else if (atkCategory === 'poison') {
+              finalDmg = 0;
+              statusTag = 'INDESTRUCTIBLE';
+            } else {
+              finalDmg *= 0.24;
+              loreReaction = 'Impenetrable solid metal absorbs impact';
+            }
+          } else if (def.fighter.id === 'allen' && allowKitEffects && (atkCategory === 'energy' || atkCategory === 'fire' || atkCategory === 'acoustic')) {
+            const absorbed = Math.round(finalDmg * 0.6);
+            def.storedEnergy = Math.min(130, def.storedEnergy + absorbed);
+            def.ultCharge = Math.min(100, def.ultCharge + 22);
+            finalDmg *= 0.4;
+            statusTag = 'ABSORBED';
+            loreReaction = `Allen absorbs thermal/energy blast (+${absorbed} stored, +22% Ult)`;
+          } else if (def.fighter.id === 'fifiare' && allowKitEffects && (atkCategory === 'fire' || (fId === 'allen' && chosenAbility.slot === 'charged'))) {
+            const absorbedHeal = Math.round(def.maxHp * 0.06);
+            def.hp = Math.min(def.maxHp, def.hp + absorbedHeal);
+            def.ultCharge = Math.min(100, def.ultCharge + 24);
+            finalDmg *= 0.28;
+            statusTag = 'ABSORBED HEAT';
+            loreReaction = `Fifiare absorbs fire & heat (+${absorbedHeal} HP, +24% Blefiare charge)`;
+          } else if (def.fighter.id === 'soundwaste' && atkCategory === 'acoustic') {
+            finalDmg = 0;
+            statusTag = 'SOUND IMMUNE';
+            loreReaction = 'Mechanical ear closure blocks all acoustic damage';
+          } else if (def.fighter.id === 'slivetireste' && (atkCategory === 'poison' || atkCategory === 'blade')) {
+            finalDmg *= atkCategory === 'poison' ? 0.15 : 0.48;
+            statusTag = 'SUIT GUARD';
+            loreReaction = 'Acid-proof, cut-proof costume blocks direct breach';
+          } else if (def.fighter.id === 'syphron' && allowKitEffects && fId !== 'anti_zero') {
+            if (def.adaptedKinds.has(atkCategory)) {
+              finalDmg *= 0.35;
+              statusTag = 'ADAPTED';
+              loreReaction = `Syphron already adapted to ${atkCategory}!`;
+            } else if (finalDmg < def.hp) {
+              def.adaptedKinds.add(atkCategory);
+            }
+          } else if (def.fighter.id === 'hazarillo' && (atkCategory === 'physical' || atkCategory === 'blade' || atkCategory === 'weapon' || chosenAbility.slot === 'ultimate')) {
+            def.ultCharge = Math.min(100, def.ultCharge + 16);
+            finalDmg *= 0.56;
+            if (!loreReaction) loreReaction = 'Near-Impenetrable Skin withstands blows & blasts (+16% Ult)';
+          } else if (def.fighter.id === 'satanstar' && atkCategory === 'magic' && allowKitEffects) {
+            def.ultCharge = Math.min(100, def.ultCharge + 18);
+            finalDmg *= 0.35;
+            statusTag = 'MAGIC ABSORBED';
+          }
+
+          if (def.painResistTurns > 0 && fId !== 'anti_zero' && !strikeIsOneHit) {
+            def.painResistTurns -= 1;
+            finalDmg *= 0.55;
+          }
+
+          if (!strikeIsBanish && !strikeIsOneHit && def.shieldHp > 0 && finalDmg > 0 && fId !== 'anti_zero') {
+            const blocked = Math.min(def.shieldHp, finalDmg);
+            def.shieldHp -= blocked;
+            finalDmg -= blocked * 0.8;
+          }
+
+          if (!strikeIsBanish && !strikeIsOneHit && fId !== 'anti_zero' && atkCategory !== 'banish') {
+            const defMit = Math.max(0.45, 1.15 - def.fighter.stats.defense / 185);
+            finalDmg *= defMit;
+          }
         }
-      } else if (def.fighter.id === 'allen' && allowAbilities && (atkCategory === 'energy' || atkCategory === 'acoustic')) {
-        const absorbed = Math.round(finalDmg * 0.6);
-        def.storedEnergy = Math.min(130, def.storedEnergy + absorbed);
-        def.ultCharge = Math.min(100, def.ultCharge + 22);
-        finalDmg *= 0.4;
-        statusTag = 'ABSORBED';
-        loreReaction = `Allen absorbs energy (+${absorbed} stored, +22% Ult)`;
-      } else if (def.fighter.id === 'syphron' && allowAbilities && fId !== 'anti_zero') {
-        if (def.adaptedKinds.has(atkCategory)) {
-          finalDmg *= 0.35;
-          statusTag = 'ADAPTED';
-          loreReaction = `Syphron already adapted to ${atkCategory}!`;
-        } else if (finalDmg < def.hp) {
-          def.adaptedKinds.add(atkCategory);
+      }
+
+      const appliedDmg = wasDodged || finalDmg <= 0 ? 0 : Math.max(4, Math.round(finalDmg));
+      const isDummyTarget = def.fighter.id === 'training_dummy';
+
+      if (!isDummyTarget) {
+        def.hp = Math.max(0, def.hp - appliedDmg);
+        // Gingson Immortality Watch Save on fatal hit (Canon mode, once per fight, non-banish/non-Anti-Zero)
+        if (
+          def.hp <= 0 &&
+          def.fighter.id === 'gingson' &&
+          allowCanonHax &&
+          !strikeIsBanish &&
+          fId !== 'anti_zero' &&
+          !def.immortalUsed &&
+          rng() < 0.42
+        ) {
+          def.immortalUsed = true;
+          def.hp = Math.max(18, Math.round(def.maxHp * 0.18));
+          statusTag = 'IMMORTAL SAVE';
+          loreReaction = 'Watch lands on Immortality — Gingson cheats death!';
         }
-      } else if (def.fighter.id === 'hazarillo' && (atkCategory === 'physical' || atkCategory === 'blade' || atkCategory === 'weapon')) {
-        def.ultCharge = Math.min(100, def.ultCharge + 16);
-        finalDmg *= 0.58;
-        if (!loreReaction) loreReaction = 'Near-Impenetrable Skin dampens impact (+16% Ult)';
-      } else if (def.fighter.id === 'satanstar' && atkCategory === 'magic' && allowAbilities) {
-        def.ultCharge = Math.min(100, def.ultCharge + 18);
-        finalDmg *= 0.35;
-        statusTag = 'MAGIC ABSORBED';
-      }
-
-      if (!strikeIsBanish && !strikeIsOneHit && def.shieldHp > 0 && finalDmg > 0 && fId !== 'anti_zero') {
-        const blocked = Math.min(def.shieldHp, finalDmg);
-        def.shieldHp -= blocked;
-        finalDmg -= blocked * 0.8;
-      }
-
-      if (!strikeIsBanish && !strikeIsOneHit && fId !== 'anti_zero' && atkCategory !== 'banish') {
-        const defMit = Math.max(0.45, 1.15 - def.fighter.stats.defense / 185);
-        finalDmg *= defMit;
-      }
-
-      const appliedDmg = Math.max(finalDmg === 0 ? 0 : 4, Math.round(finalDmg));
-      def.hp = Math.max(0, def.hp - appliedDmg);
-      if (def.hp <= 0) {
-        def.alive = false;
+        if (def.hp <= 0) {
+          def.alive = false;
+        }
+      } else {
+        // Training Dummy NEVER dies
+        def.alive = true;
+        def.banished = false;
       }
 
       if (collectLog) {
@@ -1130,19 +1855,24 @@ function runAbilityCombatSimulation(
           sigil: actor.fighter.sigil,
           attackerName: actor.fighter.shortLabel,
           targetName: def.fighter.shortLabel,
-          abilityId: chosenAbility.id,
-          moveLabel: chosenAbility.name,
+          abilityId: abilityIdOverride || chosenAbility.id,
+          moveLabel: moveLabelOverride || chosenAbility.name,
           abilitySlot: chosenAbility.slot,
           effectKind: chosenAbility.effectKind,
           loreReaction,
           statusTag,
           damagePct: Math.max(0, Math.round((appliedDmg / def.maxHp) * 100)),
+          damageVal: appliedDmg,
           healPct: healAmount > 0 ? Math.max(1, Math.round((healAmount / actor.maxHp) * 100)) : undefined,
+          dodged: wasDodged,
+          copiedSigil,
+          isBlefiare,
+          rngOutcome,
           attackerHpAfterPct: Math.round((actor.hp / actor.maxHp) * 100),
-          targetHpAfterPct: Math.round((def.hp / def.maxHp) * 100),
+          targetHpAfterPct: isDummyTarget ? 100 : Math.round((def.hp / def.maxHp) * 100),
           attackerHpVal: actor.hp,
           attackerMaxHp: actor.maxHp,
-          targetHpVal: def.hp,
+          targetHpVal: isDummyTarget ? def.maxHp : def.hp,
           targetMaxHp: def.maxHp,
           basicStackAfter: actor.basicCombo,
           chargedEvery: actor.fighter.chargedEvery,
@@ -1150,7 +1880,7 @@ function runAbilityCombatSimulation(
           targetUltChargeAfter: def.ultCharge,
           isUltimate: chosenAbility.slot === 'ultimate',
           ultCutsceneLine: chosenAbility.slot === 'ultimate' ? chosenAbility.cutsceneLine : undefined,
-          isCrit,
+          isCrit: isCrit && !wasDodged,
         });
       }
 
@@ -1268,9 +1998,10 @@ export function analyzeMatchup(
   rawB: Combatant,
   stanceA: CombatStance = 'balanced',
   stanceB: CombatStance = 'balanced',
-  mutators: BattleMutators = DEFAULT_MUTATORS
+  mutators: BattleMutators = DEFAULT_MUTATORS,
+  balanceMode: BalanceMode = 'lore'
 ): MatchupAnalysis {
-  return analyzeTeamMatchup([rawA], [rawB], stanceA, stanceB, mutators);
+  return analyzeTeamMatchup([rawA], [rawB], stanceA, stanceB, mutators, balanceMode);
 }
 
 export function analyzeTeamMatchup(
@@ -1278,13 +2009,16 @@ export function analyzeTeamMatchup(
   rawTeamB: Combatant[],
   stanceA: CombatStance = 'balanced',
   stanceB: CombatStance = 'balanced',
-  mutators: BattleMutators = DEFAULT_MUTATORS
+  mutators: BattleMutators = DEFAULT_MUTATORS,
+  balanceMode: BalanceMode = 'lore'
 ): MatchupAnalysis {
   const isSingle = rawTeamA.length === 1 && rawTeamB.length === 1;
-  const teamA = rawTeamA.map((m) => applyStanceAndMutators(m, stanceA, mutators));
-  const teamB = rawTeamB.map((m) => applyStanceAndMutators(m, stanceB, mutators));
-  const synA = computeTeamSynergy(rawTeamA);
-  const synB = computeTeamSynergy(rawTeamB);
+  const modeTeamA = rawTeamA.map((m) => getCombatantForMode(m, balanceMode));
+  const modeTeamB = rawTeamB.map((m) => getCombatantForMode(m, balanceMode));
+  const teamA = modeTeamA.map((m) => applyStanceAndMutators(m, stanceA, mutators));
+  const teamB = modeTeamB.map((m) => applyStanceAndMutators(m, stanceB, mutators));
+  const synA = computeTeamSynergy(modeTeamA);
+  const synB = computeTeamSynergy(modeTeamB);
 
   let loreConnection: LoreConnection | null = null;
   let specialVerdict: string | null = null;
@@ -1292,36 +2026,72 @@ export function analyzeTeamMatchup(
   let decisiveFactor = '';
 
   // Run 72 fast deterministic simulations using the REAL Ability-Driven Combat Engine!
-  const seedKey = `${teamA.map((x) => x.id).join(',')}_${stanceA}__${teamB.map((x) => x.id).join(',')}_${stanceB}__${JSON.stringify(mutators)}`;
+  const seedKey = `${balanceMode}__${teamA.map((x) => x.id).join(',')}_${stanceA}__${teamB.map((x) => x.id).join(',')}_${stanceB}__${JSON.stringify(mutators)}`;
   const seededRng = createSeededRng(seedKey);
   const trials = 72;
   let winsA = 0;
   for (let t = 0; t < trials; t++) {
-    const out = runAbilityCombatSimulation(teamA, teamB, null, mutators, seededRng, false);
+    const out = runAbilityCombatSimulation(teamA, teamB, null, mutators, seededRng, false, balanceMode);
     if (out.winnerSide === 'A') winsA += 1;
   }
   let probA = Math.round((winsA / trials) * 100);
-  if (mutators.equalized) {
-    probA = Math.max(35, Math.min(65, probA));
+  if (mutators.equalized || (balanceMode === 'balanced' && modeTeamA.length === modeTeamB.length)) {
+    probA = Math.max(20, Math.min(80, probA));
   } else {
     probA = Math.max(1, Math.min(99, probA));
   }
 
   if (isSingle) {
-    const fA = rawTeamA[0];
-    const fB = rawTeamB[0];
+    const fA = modeTeamA[0];
+    const fB = modeTeamB[0];
     const pairKey = [fA.id, fB.id].sort().join('::');
 
     if (fA.id === fB.id) {
       loreConnection = {
         title: 'Paradox Mirror Clash',
-        body: `${fA.name} faces an identical duplicate sharing the exact same ${fA.role.toUpperCase()} role, ${fA.maxHp} HP pool, and 4-move canon kit.`,
+        body: `${fA.name} faces an identical duplicate sharing the exact same ${fA.role.toUpperCase()} role, ${fA.maxHp} HP pool, and 4-move ${balanceMode === 'balanced' ? 'balanced' : 'canon'} kit.`,
       };
       interactions.push({
         title: 'Symmetric Kit Collision',
         body: `Both sides deploy ${fA.kit.map((k) => k.name).join(', ')}—making stance choice and live rolls decisive.`,
       });
-      decisiveFactor = 'Identical canon kits and HP pools split evenly before stance tuning.';
+      decisiveFactor = 'Identical kits and HP pools split evenly before stance tuning.';
+    } else if (balanceMode === 'balanced') {
+      loreConnection = {
+        title: 'Balanced Fight Ruleset Active',
+        body: `Both ${fA.name} (${fA.maxHp} HP) and ${fB.name} (${fB.maxHp} HP) fight with normalized stats and rebalanced abilities—no canon instant-kills, 92% immunities, or Royal Command auto-wins.`,
+      };
+      interactions.push({
+        title: `${fA.role.toUpperCase()} (${fA.maxHp} HP) vs ${fB.role.toUpperCase()} (${fB.maxHp} HP)`,
+        body: `${fA.shortLabel} (${fA.kit[2].name} / ${fA.kit[3].name}) clashes on competitive footing against ${fB.shortLabel} (${fB.kit[2].name} / ${fB.kit[3].name}).`,
+      });
+    } else if (pairKey === 'allen::fifiare') {
+      loreConnection = {
+        title: 'Thermal Absorption Loop // Sun Meets Living Flame',
+        body: 'Allen absorbs Fifiare’s >100,000°C heat and Blefiare plasma, while Fifiare absorbs incoming thermal fire—turning the arena into an escalating energy duel.',
+      };
+      interactions.push({
+        title: 'Dual Heat & Energy Absorption',
+        body: 'Allen converts Fifiare blasts into Solar Detonation energy; Fifiare uses Heat Absorption and Flame Flight to contest the air.',
+      });
+    } else if (pairKey === 'fifiare::satanstar') {
+      loreConnection = {
+        title: 'Living Fire vs Ruler of Hell',
+        body: 'Fifiare can absorb and manipulate flames produced by other fire users—turning Satanstar’s Hellfire meteors into Blefiare heat charge.',
+      };
+      interactions.push({
+        title: 'Hellfire Absorption vs Soul Manipulation',
+        body: "While Fifiare feasts on ambient Hellfire, Satanstar's Soul Warp and Infinite Loop bypass physical heat.",
+      });
+    } else if (pairKey === 'fifiare::slivetireste') {
+      loreConnection = {
+        title: 'Coldsnap Tech vs 100,000°C Flame',
+        body: 'Slivetireste switches Tri-Mode Whiplash to Coldsnap and avoids direct fire burns, yet Fifiare’s selectively focused heat threatens his fragile human core.',
+      };
+      interactions.push({
+        title: 'Adaptive Cryo-Whip vs Blefiare Burst',
+        body: 'Cryogenic whip strikes chill Fifiare’s base form, racing the clock before Blefiare Supernova triggers.',
+      });
     } else if (pairKey === 'alkefor::titran') {
       loreConnection = {
         title: 'Owner & Celestial Guardian',
@@ -1417,8 +2187,8 @@ export function analyzeTeamMatchup(
     }
   } else {
     loreConnection = {
-      title: `${rawTeamA.length}v${rawTeamB.length} Role & Kit Skirmish`,
-      body: `Alpha (${synA.note}) meets Bravo (${synB.note}). Live abilities, roles, and HP pools govern every clash.`,
+      title: `${rawTeamA.length}v${rawTeamB.length} ${balanceMode === 'balanced' ? 'Balanced Fight' : 'Role & Kit'} Skirmish`,
+      body: `Alpha (${synA.note}) meets Bravo (${synB.note}). ${balanceMode === 'balanced' ? 'Normalized stats and balanced abilities govern every exchange.' : 'Live abilities, roles, and canon HP pools govern every clash.'}`,
     };
     interactions.push({
       title: 'Squad Formation Synergy',
@@ -1427,11 +2197,11 @@ export function analyzeTeamMatchup(
   }
 
   if (interactions.length < 2) {
-    const leadA = rawTeamA[0];
-    const leadB = rawTeamB[0];
+    const leadA = modeTeamA[0];
+    const leadB = modeTeamB[0];
     interactions.push({
       title: `${leadA.kit[2].name} vs ${leadB.kit[1].name}`,
-      body: `${leadA.shortLabel}'s ${leadA.role.toUpperCase()} kit contests ${leadB.shortLabel}'s ${leadB.role.toUpperCase()} defenses and documented canon limit.`,
+      body: `${leadA.shortLabel}'s ${leadA.role.toUpperCase()} kit contests ${leadB.shortLabel}'s ${leadB.role.toUpperCase()} defenses.`,
     });
   }
 
@@ -1441,9 +2211,9 @@ export function analyzeTeamMatchup(
     } else if (Math.abs(probA - 50) <= 6) {
       decisiveFactor = 'Evenly matched ability kits and HP pools — arena terrain and live rolls decide.';
     } else if (probA > 50) {
-      decisiveFactor = `${teamA[0].shortLabel}'s ${teamA[0].role.toUpperCase()} kit and ${teamA[0].maxHp} HP give a lore-accurate ${probA}% projected win rate.`;
+      decisiveFactor = `${teamA[0].shortLabel}'s ${teamA[0].role.toUpperCase()} kit and ${teamA[0].maxHp} HP give a ${balanceMode === 'balanced' ? 'balanced' : 'lore-accurate'} ${probA}% projected win rate.`;
     } else {
-      decisiveFactor = `${teamB[0].shortLabel}'s ${teamB[0].role.toUpperCase()} kit and ${teamB[0].maxHp} HP give a lore-accurate ${100 - probA}% projected win rate.`;
+      decisiveFactor = `${teamB[0].shortLabel}'s ${teamB[0].role.toUpperCase()} kit and ${teamB[0].maxHp} HP give a ${balanceMode === 'balanced' ? 'balanced' : 'lore-accurate'} ${100 - probA}% projected win rate.`;
     }
   }
 
@@ -1466,6 +2236,7 @@ export function simulateBattle(
     stanceB?: CombatStance;
     forcedArenaName?: string | null;
     mutators?: BattleMutators;
+    balanceMode?: BalanceMode;
   } = {}
 ): BattleSimulationResult {
   return simulateTeamBattle([rawA], [rawB], '1v1', options);
@@ -1480,27 +2251,39 @@ export function simulateTeamBattle(
     stanceB?: CombatStance;
     forcedArenaName?: string | null;
     mutators?: BattleMutators;
+    balanceMode?: BalanceMode;
   } = {}
 ): BattleSimulationResult {
   const stanceA = options.stanceA || 'balanced';
   const stanceB = options.stanceB || 'balanced';
   const mutators = options.mutators || DEFAULT_MUTATORS;
+  const balanceMode = options.balanceMode || 'lore';
 
-  const teamA = rawTeamA.map((m) => applyStanceAndMutators(m, stanceA, mutators));
-  const teamB = rawTeamB.map((m) => applyStanceAndMutators(m, stanceB, mutators));
+  const modeTeamA = rawTeamA.map((m) => getCombatantForMode(m, balanceMode));
+  const modeTeamB = rawTeamB.map((m) => getCombatantForMode(m, balanceMode));
+  const teamA = modeTeamA.map((m) => applyStanceAndMutators(m, stanceA, mutators));
+  const teamB = modeTeamB.map((m) => applyStanceAndMutators(m, stanceB, mutators));
 
-  const aggA = aggregateTeamCombatant(rawTeamA, 'Squad Alpha', mutators, stanceA);
-  const aggB = aggregateTeamCombatant(rawTeamB, 'Squad Bravo', mutators, stanceB);
+  const aggA = aggregateTeamCombatant(modeTeamA, 'Squad Alpha', mutators, stanceA, balanceMode);
+  const aggB = aggregateTeamCombatant(modeTeamB, 'Squad Bravo', mutators, stanceB, balanceMode);
 
-  const analysis = analyzeTeamMatchup(rawTeamA, rawTeamB, stanceA, stanceB, mutators);
+  const analysis = analyzeTeamMatchup(modeTeamA, modeTeamB, stanceA, stanceB, mutators, balanceMode);
 
   const chosenArena =
     (options.forcedArenaName &&
       ARENA_CONDITIONS.find((c) => c.name === options.forcedArenaName)) ||
     ARENA_CONDITIONS[Math.floor(Math.random() * ARENA_CONDITIONS.length)];
 
-  // Execute the REAL Ability-Driven Lore Battle!
-  const outcome = runAbilityCombatSimulation(teamA, teamB, chosenArena, mutators, Math.random, true);
+  // Execute Ability-Driven Battle (Lore Canon or Balanced Fight)
+  const outcome = runAbilityCombatSimulation(
+    teamA,
+    teamB,
+    chosenArena,
+    mutators,
+    Math.random,
+    true,
+    balanceMode
+  );
   const winnerSide = outcome.winnerSide;
   const winner = winnerSide === 'A' ? aggA : aggB;
   const loser = winnerSide === 'A' ? aggB : aggA;
@@ -1534,11 +2317,15 @@ export function simulateTeamBattle(
       ? 'Territorial Banishment'
       : outcome.oneHitVictory
         ? 'One-Hit Deadly Weapon'
-        : isUpset
-          ? 'Upset Breakthrough'
-          : finalProbA >= 90 || finalProbA <= 10
-            ? 'Lore Supremacy'
-            : 'Ability Clash';
+        : balanceMode === 'balanced'
+          ? isUpset
+            ? 'Balanced Upset'
+            : 'Balanced Clash'
+          : isUpset
+            ? 'Upset Breakthrough'
+            : finalProbA >= 90 || finalProbA <= 10
+              ? 'Lore Supremacy'
+              : 'Ability Clash';
 
   const openerEv = events[0];
   const midEv = events[Math.floor(events.length * 0.45)] || openerEv;
@@ -1564,7 +2351,7 @@ export function simulateTeamBattle(
     },
     {
       num: '03',
-      title: 'Canon Counter & Turning Point',
+      title: `${balanceMode === 'balanced' ? 'Tactical Counter' : 'Canon Counter'} & Turning Point`,
       lead: momentum[3] >= momentum[2] ? 'A' : 'B',
       body: turnEv
         ? `${turnEv.attackerName} presses with ${turnEv.moveLabel} (${turnEv.loreReaction || `${turnEv.targetName} dropped to ${turnEv.targetHpAfterPct ?? 0}% HP`}).`
@@ -1603,6 +2390,7 @@ export function simulateTeamBattle(
     stanceA,
     stanceB,
     mutators,
+    balanceMode,
   };
 }
 
@@ -1616,12 +2404,14 @@ export function simulateSeries(
     stanceB?: CombatStance;
     forcedArenaName?: string | null;
     mutators?: BattleMutators;
+    balanceMode?: BalanceMode;
   } = {}
 ): SeriesSimulationResult {
   const neededWins = format === 'bo5' ? 3 : format === 'bo3' ? 2 : 1;
   const rounds: BattleSimulationResult[] = [];
   let winsA = 0;
   let winsB = 0;
+  const balanceMode = options.balanceMode || 'lore';
 
   while (winsA < neededWins && winsB < neededWins && rounds.length < 5) {
     const res = simulateTeamBattle(rawTeamA, rawTeamB, mode, options);
@@ -1642,18 +2432,18 @@ export function simulateSeries(
     seriesWinner:
       seriesWinnerSide === 'A'
         ? last.teamA.length > 1
-          ? aggregateTeamCombatant(rawTeamA, 'Squad Alpha', options.mutators, options.stanceA)
+          ? aggregateTeamCombatant(rawTeamA, 'Squad Alpha', options.mutators, options.stanceA, balanceMode)
           : last.teamA[0]
         : last.teamB.length > 1
-          ? aggregateTeamCombatant(rawTeamB, 'Squad Bravo', options.mutators, options.stanceB)
+          ? aggregateTeamCombatant(rawTeamB, 'Squad Bravo', options.mutators, options.stanceB, balanceMode)
           : last.teamB[0],
     seriesLoser:
       seriesWinnerSide === 'A'
         ? last.teamB.length > 1
-          ? aggregateTeamCombatant(rawTeamB, 'Squad Bravo', options.mutators, options.stanceB)
+          ? aggregateTeamCombatant(rawTeamB, 'Squad Bravo', options.mutators, options.stanceB, balanceMode)
           : last.teamB[0]
         : last.teamA.length > 1
-          ? aggregateTeamCombatant(rawTeamA, 'Squad Alpha', options.mutators, options.stanceA)
+          ? aggregateTeamCombatant(rawTeamA, 'Squad Alpha', options.mutators, options.stanceA, balanceMode)
           : last.teamA[0],
   };
 }
@@ -1668,6 +2458,7 @@ export function runMonteCarloSimulation(
     stanceB?: CombatStance;
     forcedArenaName?: string | null;
     mutators?: BattleMutators;
+    balanceMode?: BalanceMode;
   } = {}
 ): MonteCarloSummary {
   let winsA = 0;
@@ -1713,6 +2504,300 @@ export function runMonteCarloSimulation(
   };
 }
 
+export interface DummyTestOptions {
+  stance?: CombatStance;
+  balanceMode?: BalanceMode;
+  preset?: DummyProfilePreset;
+  forcedSlot?: 'auto' | 'attack' | 'charged' | 'ultimate';
+  mirrorReference?: Combatant | null;
+  startUltCharge?: number;
+  startBasicCombo?: number;
+  turnCount?: number;
+}
+
+export function simulateDummyTest(
+  rawFighter: Combatant,
+  options: DummyTestOptions = {}
+): {
+  simulation: BattleSimulationResult;
+  totalDamage: number;
+  peakHit: number;
+  ultTriggers: number;
+  blefiareCount: number;
+  rngLogs: string[];
+  endUltCharge: number;
+  endBasicCombo: number;
+} {
+  const balanceMode = options.balanceMode || 'lore';
+  const stance = options.stance || 'balanced';
+  const preset = options.preset || 'standard';
+  const dummy = createTrainingDummy(preset);
+
+  const modeFighter = applyStanceAndMutators(
+    getCombatantForMode(rawFighter, balanceMode),
+    stance,
+    DEFAULT_MUTATORS
+  );
+
+  // Use the real combat engine, ensuring Dummy NEVER attacks and NEVER dies!
+  const fState = makeFighterState('A', 0, modeFighter);
+  if (typeof options.startUltCharge === 'number') {
+    fState.ultCharge = Math.max(0, Math.min(100, options.startUltCharge));
+  }
+  if (typeof options.startBasicCombo === 'number') {
+    fState.basicCombo = Math.max(0, options.startBasicCombo);
+  }
+  const mirrorRef = options.mirrorReference ? getCombatantForMode(options.mirrorReference, balanceMode) : null;
+  const isBal = balanceMode === 'balanced';
+  const events: FightKeyframeEvent[] = [];
+  const totalTurns = options.forcedSlot && options.forcedSlot !== 'auto' ? 1 : options.turnCount ?? 12;
+  let totalDamage = 0;
+  let peakHit = 0;
+  let ultTriggers = 0;
+  let blefiareCount = 0;
+  const rngLogs: string[] = [];
+
+  for (let turn = 0; turn < totalTurns; turn++) {
+    const slotChoice =
+      options.forcedSlot && options.forcedSlot !== 'auto'
+        ? options.forcedSlot
+        : fState.ultCharge >= modeFighter.ultMaxCharge
+          ? 'ultimate'
+          : fState.basicCombo >= modeFighter.chargedEvery
+            ? 'charged'
+            : 'attack';
+
+    if (slotChoice === 'ultimate') {
+      fState.ultCharge = 0;
+      fState.basicCombo = 0;
+      ultTriggers += 1;
+    } else if (slotChoice === 'charged') {
+      fState.basicCombo = 0;
+      fState.ultCharge = Math.min(100, fState.ultCharge + modeFighter.kit[2].ultGain + modeFighter.kit[0].ultGain);
+    } else {
+      fState.basicCombo += 1;
+      fState.ultCharge = Math.min(100, fState.ultCharge + modeFighter.kit[1].ultGain + modeFighter.kit[0].ultGain);
+    }
+
+    const chosen =
+      slotChoice === 'ultimate'
+        ? modeFighter.kit[3]
+        : slotChoice === 'charged'
+          ? modeFighter.kit[2]
+          : modeFighter.kit[1];
+
+    // If testing Morphing vs a Mirror Reference, temporarily copy that reference's sigil/style!
+    const targetName =
+      modeFighter.id === 'morphing' && mirrorRef ? `${dummy.shortLabel} (${mirrorRef.shortLabel} Form)` : dummy.shortLabel;
+    const refId = modeFighter.id === 'morphing' && mirrorRef ? mirrorRef.id : dummy.id;
+    const refSigil = modeFighter.id === 'morphing' && mirrorRef ? mirrorRef.sigil : dummy.sigil;
+
+    const statDrive =
+      modeFighter.stats.offense * 0.42 +
+      modeFighter.stats.tactics * 0.1 +
+      modeFighter.stats.hax * 0.12;
+    const variance = 0.92 + Math.random() * 0.16;
+    let rawDmg = (isBal ? 22 + statDrive * 0.8 : 34 + statDrive * 1.1) * chosen.powerRatio * variance;
+    let statusTag: string | undefined;
+    let loreReaction: string | undefined;
+    let copiedSigil: SigilType | undefined;
+    let isBlefiare = false;
+    let rngOutcome: string | undefined;
+    let moveLabel = chosen.name;
+    let healPct: number | undefined;
+    let isCrit = chosen.slot !== 'attack';
+
+    if (modeFighter.id === 'anti_zero' && !isBal) {
+      rawDmg = chosen.slot === 'ultimate' ? 999 : chosen.slot === 'charged' ? 620 : 360;
+      statusTag = 'RULE BREAK';
+      loreReaction = 'Ignores Dummy armor completely — Dummy endures infinitely';
+      isCrit = true;
+    } else if (modeFighter.id === 'don_claire') {
+      if (chosen.slot === 'attack') {
+        statusTag = 'HIDE & SEEK';
+        loreReaction = 'Blends into light & erases presence while lining up shot';
+      } else if (chosen.slot === 'charged') {
+        statusTag = 'BAG LUBEG';
+        loreReaction = 'Summons hidden weaponry directly through hands & feet';
+      } else {
+        statusTag = 'MYSTICAL GUNS';
+        loreReaction = 'Infinite-ammo non-phaseable demonic rounds pound Dummy';
+      }
+    } else if (modeFighter.id === 'fifiare') {
+      if (preset === 'thermal') {
+        fState.ultCharge = Math.min(100, fState.ultCharge + 18);
+        statusTag = 'ABSORBED HEAT';
+        loreReaction = 'Absorbs Infernal Dummy heat (+18% Blefiare gauge)';
+      }
+      if (chosen.slot === 'ultimate') {
+        isBlefiare = true;
+        blefiareCount += 1;
+        rawDmg *= isBal ? 1.18 : 1.35;
+        statusTag = 'BLEFIARE';
+        loreReaction = 'Ignites Blue Plasma Blefiare Supernova against target!';
+      } else if (chosen.slot === 'charged') {
+        statusTag = 'FLAME FLIGHT';
+      }
+    } else if (modeFighter.id === 'morphing') {
+      copiedSigil = refSigil;
+      const targetRef = mirrorRef || dummy;
+      if (chosen.slot === 'attack') {
+        moveLabel = `Copied: ${targetRef.kit[1]?.name || 'Strike'}`;
+        statusTag = 'COPIED FORM';
+        loreReaction = `Morphed into ${targetRef.shortLabel} and mirrored attack stance`;
+      } else if (chosen.slot === 'charged') {
+        moveLabel = `Mirrored: ${targetRef.kit[2]?.name || 'Charged'}`;
+        statusTag = 'COPIED SKILL';
+        loreReaction = `Mirrored ${targetRef.shortLabel}'s Charged technique`;
+      } else {
+        moveLabel = `Perfect Mirror: ${targetRef.kit[3]?.name || 'Ultimate'}`;
+        statusTag = 'PERFECT MIRROR';
+        loreReaction = `Mirrored ${targetRef.shortLabel}'s Ultimate at target`;
+      }
+    } else if (modeFighter.id === 'gingson') {
+      const watchRolls = ['Power-Up (+15%)', 'Regeneration (+10% HP)', 'Protection Field', 'Pain Resistance', 'Untouchable', 'Invisibility', 'Curse Cure'];
+      const coinRolls = ['Burn Coin', 'Spark Jolt Coin', 'Pierce Coin', 'Vitality Coin', 'Jackpot Crit!', 'Dud Coin'];
+      const wPick = watchRolls[Math.floor(Math.random() * watchRolls.length)];
+      const cPick = coinRolls[Math.floor(Math.random() * coinRolls.length)];
+      rngOutcome = chosen.slot === 'ultimate'
+        ? `${wPick} · ${['One-Use Katana', 'One-Use Scythe', 'One-Use Sniper Rifle', 'One-Use Glock', 'One-Use Spear'][Math.floor(Math.random() * 5)]}`
+        : `${wPick} · ${cPick}`;
+      rngLogs.push(rngOutcome);
+      if (chosen.slot === 'ultimate') {
+        moveLabel = rngOutcome.split('·')[1].trim();
+        if (!isBal) rawDmg = 480;
+        statusTag = 'ONE-HIT WEAPON';
+        loreReaction = `${moveLabel} strikes Dummy — Dummy refuses to die!`;
+      } else if (chosen.slot === 'charged') {
+        healPct = isBal ? 13 : 24;
+        statusTag = 'PALM HEAL';
+        loreReaction = rngOutcome;
+      } else {
+        if (cPick === 'Jackpot Crit!') {
+          rawDmg *= 1.5;
+          isCrit = true;
+        } else if (cPick === 'Dud Coin') {
+          rawDmg *= 0.72;
+        }
+        statusTag = 'RNG ROLL';
+        loreReaction = rngOutcome;
+      }
+    } else if (modeFighter.id === 'gigamonit') {
+      if (chosen.slot === 'charged') {
+        statusTag = 'GRAVITY PIN';
+        loreReaction = '360° Tri-Ocular lock tracks target micro-movements';
+      } else if (chosen.slot === 'ultimate') {
+        statusTag = 'SEISMIC';
+        loreReaction = "Conqueror's Impact craters floor under Dummy";
+      }
+    } else if (modeFighter.id === 'slivetireste') {
+      if (chosen.slot === 'charged') {
+        statusTag = preset === 'thermal' ? 'COLDSNAP WHIP' : 'ARC WHIPLASH';
+        if (preset === 'thermal') rawDmg *= 1.2;
+      } else if (chosen.slot === 'ultimate') {
+        statusTag = 'HOLO TRAP';
+      }
+    } else if (chosen.id === 'sy_suit' || chosen.id === 'sy_ult' || chosen.id === 'syp_suit_bal' || chosen.id === 'syp_ult_bal') {
+      healPct = isBal ? 14 : 22;
+    }
+
+    const armorFactor =
+      modeFighter.id === 'anti_zero' ? 1 : Math.max(0.55, 1.12 - dummy.stats.defense / 185);
+    const dmg = Math.max(12, Math.round(rawDmg * armorFactor));
+    totalDamage += dmg;
+    if (dmg > peakHit) peakHit = dmg;
+
+    // Dummy absorbs and immediately resets HP (never dies!)
+    const displayPct = Math.min(96, Math.max(2, Math.round((dmg / Math.max(180, modeFighter.maxHp)) * 42)));
+
+    events.push({
+      phaseIndex: Math.min(3, Math.floor((turn / totalTurns) * 4)),
+      attackerSide: 'A',
+      attackerIdx: 0,
+      targetIdx: 0,
+      sigil: modeFighter.sigil,
+      attackerName: modeFighter.shortLabel,
+      targetName,
+      abilityId: chosen.id,
+      moveLabel,
+      abilitySlot: chosen.slot,
+      effectKind: chosen.effectKind,
+      loreReaction: loreReaction || (refId === 'training_dummy' ? 'Dummy absorbs impact and self-repairs (0 retaliation)' : undefined),
+      statusTag: statusTag || 'IMMORTAL',
+      damagePct: displayPct,
+      damageVal: dmg,
+      healPct,
+      copiedSigil,
+      isBlefiare,
+      rngOutcome,
+      attackerHpAfterPct: 100,
+      targetHpAfterPct: 100,
+      attackerHpVal: modeFighter.maxHp,
+      attackerMaxHp: modeFighter.maxHp,
+      targetHpVal: 9999,
+      targetMaxHp: 9999,
+      basicStackAfter: fState.basicCombo,
+      chargedEvery: modeFighter.chargedEvery,
+      ultChargeAfter: fState.ultCharge,
+      targetUltChargeAfter: 0,
+      isUltimate: chosen.slot === 'ultimate',
+      ultCutsceneLine: chosen.slot === 'ultimate' ? chosen.cutsceneLine : undefined,
+      isCrit,
+    });
+  }
+
+  const simulation: BattleSimulationResult = {
+    mode: '1v1',
+    teamA: [modeFighter],
+    teamB: [dummy],
+    analysis: {
+      loreConnection: {
+        title: 'Training Dummy Sandbox · Zero Retaliation',
+        body: `${dummy.name} holds stationary with ∞ Unbreakable HP and never throws attacks.`,
+      },
+      interactions: [],
+      probA: 100,
+      specialVerdict: 'Training Dummy Sandbox',
+      decisiveFactor: `${modeFighter.shortLabel} freely tests combos, procs, and Ultimates.`,
+    },
+    winnerSide: 'A',
+    winner: modeFighter,
+    loser: dummy,
+    phases: [
+      { num: '01', title: 'Kit Opener', body: `${modeFighter.shortLabel} engages the Training Dummy.`, lead: 'A' },
+      { num: '02', title: 'Ability Cycling', body: 'Tests Passive, Basic Attack, and Charged rotations.', lead: 'A' },
+      { num: '03', title: 'Peak Burst Check', body: 'Records peak single-hit output and proc frequency.', lead: 'A' },
+      { num: '04', title: 'Dummy Unbroken', body: 'Dummy self-repairs to full without retaliating.', lead: 'A' },
+    ],
+    momentum: [50, 75, 88, 95, 100],
+    events,
+    rng: {
+      arenaCondition: 'Training Ground Sandbox',
+      arenaEffect: 'Indestructible target practice · Dummy never attacks and never dies.',
+      baseProbA: 100,
+      effectiveProbA: 100,
+      finalProbA: 100,
+      decisiveRoll: 100,
+      archetype: 'Kit Practice',
+    },
+    stanceA: stance,
+    stanceB: 'balanced',
+    mutators: DEFAULT_MUTATORS,
+    balanceMode,
+  };
+
+  return {
+    simulation,
+    totalDamage,
+    peakHit,
+    ultTriggers,
+    blefiareCount,
+    rngLogs,
+    endUltCharge: fState.ultCharge,
+    endBasicCombo: fState.basicCombo,
+  };
+}
+
 let audioCtx: AudioContext | null = null;
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -1727,17 +2812,22 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
-export function playWheelTick(enabled: boolean): void {
-  if (!enabled) return;
+function volumeScale(volumePct: number): number {
+  return Math.max(0, Math.min(1, volumePct / 100));
+}
+
+export function playWheelTick(enabled: boolean, volume = 80): void {
+  if (!enabled || volume <= 0) return;
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
+    const scale = volumeScale(volume);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(420, ctx.currentTime);
     osc.frequency.exponentialRampToValueAtTime(190, ctx.currentTime + 0.045);
-    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.setValueAtTime(0.06 * scale, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -1748,11 +2838,12 @@ export function playWheelTick(enabled: boolean): void {
   }
 }
 
-export function playResolveChime(enabled: boolean): void {
-  if (!enabled) return;
+export function playResolveChime(enabled: boolean, volume = 80): void {
+  if (!enabled || volume <= 0) return;
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
+    const scale = volumeScale(volume);
     const notes = [392, 493.88, 587.33];
     notes.forEach((freq, idx) => {
       const osc = ctx.createOscillator();
@@ -1760,13 +2851,108 @@ export function playResolveChime(enabled: boolean): void {
       const t0 = ctx.currentTime + idx * 0.075;
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, t0);
-      gain.gain.setValueAtTime(0.07, t0);
+      gain.gain.setValueAtTime(0.07 * scale, t0);
       gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.24);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(t0);
       osc.stop(t0 + 0.26);
     });
+  } catch {
+    // Ignore audio blocks
+  }
+}
+
+export function playCutsceneSfx(enabled: boolean, volume = 80): void {
+  if (!enabled || volume <= 0) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const scale = volumeScale(volume);
+    const t0 = ctx.currentTime;
+    [220, 329.63, 440, 659.25].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx % 2 === 0 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(freq * 0.85, t0 + idx * 0.045);
+      osc.frequency.exponentialRampToValueAtTime(freq, t0 + idx * 0.045 + 0.22);
+      gain.gain.setValueAtTime(0.042 * scale, t0 + idx * 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + idx * 0.045 + 0.34);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0 + idx * 0.045);
+      osc.stop(t0 + idx * 0.045 + 0.36);
+    });
+  } catch {
+    // Ignore audio blocks
+  }
+}
+
+export function playStrikeSfx(
+  enabled: boolean,
+  kind: 'hit' | 'crit' | 'block' | 'heal' | 'ultimate',
+  volume = 80
+): void {
+  if (!enabled || volume <= 0) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const scale = volumeScale(volume);
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    if (kind === 'ultimate') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(190, t0);
+      osc.frequency.exponentialRampToValueAtTime(52, t0 + 0.28);
+      gain.gain.setValueAtTime(0.085 * scale, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.3);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.32);
+    } else if (kind === 'crit') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(320, t0);
+      osc.frequency.exponentialRampToValueAtTime(92, t0 + 0.14);
+      gain.gain.setValueAtTime(0.06 * scale, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.17);
+    } else if (kind === 'block') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(640, t0);
+      osc.frequency.exponentialRampToValueAtTime(880, t0 + 0.09);
+      gain.gain.setValueAtTime(0.045 * scale, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.11);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.12);
+    } else if (kind === 'heal') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(523.25, t0);
+      osc.frequency.exponentialRampToValueAtTime(783.99, t0 + 0.16);
+      gain.gain.setValueAtTime(0.05 * scale, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.19);
+    } else {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(210, t0);
+      osc.frequency.exponentialRampToValueAtTime(75, t0 + 0.08);
+      gain.gain.setValueAtTime(0.048 * scale, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.09);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.1);
+    }
   } catch {
     // Ignore audio blocks
   }

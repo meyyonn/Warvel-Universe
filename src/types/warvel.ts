@@ -10,6 +10,8 @@ export type CombatRole =
 
 export type CombatStance = 'balanced' | 'aggressive' | 'fortified' | 'tactical';
 
+export type BalanceMode = 'lore' | 'balanced';
+
 export type MatchMode = '1v1' | '2v2' | '4v4' | 'custom';
 
 export type SeriesFormat = 'single' | 'bo3' | 'bo5';
@@ -19,6 +21,24 @@ export interface BattleMutators {
   highVolatility: boolean;
   suddenDeath: boolean;
   noHax: boolean;
+}
+
+export type StageSpeed = 0.5 | 1 | 2;
+
+export type StageBackdrop = 'auto' | 'emerald' | 'obsidian' | 'crimson';
+
+export interface ArenaSettings {
+  soundEnabled: boolean;
+  soundVolume: number;
+  combatSfxEnabled: boolean;
+  isDark: boolean;
+  stageBackdrop: StageBackdrop;
+  cutscenesEnabled: boolean;
+  defaultSpeed: StageSpeed;
+  screenShakeEnabled: boolean;
+  showFloatingDamage: boolean;
+  fastMode: boolean;
+  allowMirror: boolean;
 }
 
 export type SigilType =
@@ -35,7 +55,9 @@ export type SigilType =
   | 'helix'
   | 'blade'
   | 'guardian'
-  | 'morph';
+  | 'morph'
+  | 'flame'
+  | 'dummy';
 
 export type KitSlotType = 'passive' | 'attack' | 'charged' | 'ultimate';
 
@@ -143,7 +165,12 @@ export interface FightKeyframeEvent {
   loreReaction?: string;
   statusTag?: string;
   damagePct: number;
+  damageVal?: number;
   healPct?: number;
+  dodged?: boolean;
+  copiedSigil?: SigilType;
+  isBlefiare?: boolean;
+  rngOutcome?: string;
   attackerHpAfterPct?: number;
   targetHpAfterPct?: number;
   attackerHpVal?: number;
@@ -184,6 +211,7 @@ export interface BattleSimulationResult {
   stanceA: CombatStance;
   stanceB: CombatStance;
   mutators: BattleMutators;
+  balanceMode?: BalanceMode;
 }
 
 export interface SeriesSimulationResult {
@@ -217,6 +245,7 @@ export interface MatchHistoryEntry {
   wasUpset?: boolean;
   seriesLabel?: string;
   mode?: MatchMode;
+  balanceMode?: BalanceMode;
   timestamp: string;
 }
 

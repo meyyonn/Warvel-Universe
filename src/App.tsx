@@ -3,16 +3,11 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   ArrowLeftRight,
   ArrowRight,
-  BookOpen,
-  Moon,
   RefreshCw,
   ShieldBan,
-  Sun,
   Swords,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
-import { COMBATANTS, UNPROFILED_ROSTER } from './data/warvelData';
+import { COMBATANTS, UNPROFILED_ROSTER, getCombatantsForMode } from './data/warvelData';
 import {
   ARENA_CONDITIONS,
   DEFAULT_MUTATORS,
@@ -23,6 +18,8 @@ import {
   simulateSeries,
 } from './engine/matchupEngine';
 import type {
+  ArenaSettings,
+  BalanceMode,
   BattleMutators,
   BattleSimulationResult,
   Combatant,
@@ -33,6 +30,8 @@ import type {
   MatchMode,
   SeriesFormat,
   SeriesSimulationResult,
+  StageBackdrop,
+  StageSpeed,
 } from './types/warvel';
 import { FateWheel } from './components/FateWheel';
 import { TeamDraftStage } from './components/TeamDraftStage';
@@ -44,14 +43,30 @@ import { TelemetryPanel } from './components/TelemetryPanel';
 import { RosterArchive } from './components/RosterArchive';
 import { TournamentBracket } from './components/TournamentBracket';
 import { MonteCarloLab } from './components/MonteCarloLab';
-import { AbilityInspector } from './components/AbilityInspector';
+import { SettingsModal } from './components/SettingsModal';
+import { TrainingDummyLab } from './components/TrainingDummyLab';
 
-const STORAGE_KEY = 'warvel_arena_state_v4';
+const STORAGE_KEY = 'warvel_arena_state_v5';
 
-type WorkspaceTab = 'arena' | 'tournament' | 'compare' | 'standings' | 'roster';
+const DEFAULT_SETTINGS: ArenaSettings = {
+  soundEnabled: true,
+  soundVolume: 80,
+  combatSfxEnabled: true,
+  isDark: true,
+  stageBackdrop: 'auto',
+  cutscenesEnabled: true,
+  defaultSpeed: 1,
+  screenShakeEnabled: true,
+  showFloatingDamage: true,
+  fastMode: false,
+  allowMirror: false,
+};
+
+type WorkspaceTab = 'arena' | 'dummy' | 'tournament' | 'analytics' | 'roster';
 
 interface PersistedState {
   matchMode: MatchMode;
+  balanceMode: BalanceMode;
   fighterAId: string;
   fighterBId: string;
   teamAIds: string[];
@@ -67,14 +82,21 @@ interface PersistedState {
   allowMirror: boolean;
   fastMode: boolean;
   soundEnabled: boolean;
+  soundVolume?: number;
+  combatSfxEnabled?: boolean;
   isDark: boolean;
+  stageBackdrop?: StageBackdrop;
+  cutscenesEnabled?: boolean;
+  defaultSpeed?: StageSpeed;
+  screenShakeEnabled?: boolean;
+  showFloatingDamage?: boolean;
   favorites: string[];
   history: MatchHistoryEntry[];
   records: Record<string, CombatantRecord>;
 }
 
-function getFighterById(id: string): Combatant {
-  return COMBATANTS.find((c) => c.id === id) || COMBATANTS[0];
+function getFighterById(id: string, pool: Combatant[] = COMBATANTS): Combatant {
+  return pool.find((c) => c.id === id) || pool[0];
 }
 
 function targetAngleForIndex(index: number, total: number): number {
@@ -87,6 +109,7 @@ function loadInitialState(): PersistedState {
   const validIds = new Set(COMBATANTS.map((c) => c.id));
   const defaults: PersistedState = {
     matchMode: '1v1',
+    balanceMode: 'lore',
     fighterAId: 'allen',
     fighterBId: 'satanstar',
     teamAIds: ['allen', 'alkefor', 'gingson', 'takame_eudoki', 'don_claire'],
@@ -99,10 +122,17 @@ function loadInitialState(): PersistedState {
     stanceB: 'balanced',
     seriesFormat: 'single',
     forcedArenaName: null,
-    allowMirror: false,
-    fastMode: false,
-    soundEnabled: true,
-    isDark: true,
+    allowMirror: DEFAULT_SETTINGS.allowMirror,
+    fastMode: DEFAULT_SETTINGS.fastMode,
+    soundEnabled: DEFAULT_SETTINGS.soundEnabled,
+    soundVolume: DEFAULT_SETTINGS.soundVolume,
+    combatSfxEnabled: DEFAULT_SETTINGS.combatSfxEnabled,
+    isDark: DEFAULT_SETTINGS.isDark,
+    stageBackdrop: DEFAULT_SETTINGS.stageBackdrop,
+    cutscenesEnabled: DEFAULT_SETTINGS.cutscenesEnabled,
+    defaultSpeed: DEFAULT_SETTINGS.defaultSpeed,
+    screenShakeEnabled: DEFAULT_SETTINGS.screenShakeEnabled,
+    showFloatingDamage: DEFAULT_SETTINGS.showFloatingDamage,
     favorites: ['allen', 'alkefor'],
     history: [],
     records: {},
@@ -122,18 +152,31 @@ function loadInitialState(): PersistedState {
   try {
     const raw =
       window.localStorage.getItem(STORAGE_KEY) ||
+      window.localStorage.getItem('warvel_arena_state_v4') ||
       window.localStorage.getItem('warvel_arena_state_v3') ||
       window.localStorage.getItem('warvel_arena_state_v2');
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    const migratedMode: MatchMode =
+      parsed.matchMode === 'custom' || parsed.matchMode === '2v2' || parsed.matchMode === '4v4'
+        ? 'custom'
+        : '1v1';
+    const migratedSizeA =
+      parsed.matchMode === '2v2'
+        ? 2
+        : parsed.matchMode === '4v4'
+          ? 4
+          : clampSize(parsed.teamASize, defaults.teamASize);
+    const migratedSizeB =
+      parsed.matchMode === '2v2'
+        ? 2
+        : parsed.matchMode === '4v4'
+          ? 4
+          : clampSize(parsed.teamBSize, defaults.teamBSize);
+
     return {
-      matchMode:
-        parsed.matchMode === '1v1' ||
-        parsed.matchMode === '2v2' ||
-        parsed.matchMode === '4v4' ||
-        parsed.matchMode === 'custom'
-          ? parsed.matchMode
-          : defaults.matchMode,
+      matchMode: migratedMode,
+      balanceMode: parsed.balanceMode === 'balanced' ? 'balanced' : 'lore',
       fighterAId:
         parsed.fighterAId && validIds.has(parsed.fighterAId)
           ? parsed.fighterAId
@@ -144,8 +187,8 @@ function loadInitialState(): PersistedState {
           : defaults.fighterBId,
       teamAIds: sanitizeTeam(parsed.teamAIds, defaults.teamAIds),
       teamBIds: sanitizeTeam(parsed.teamBIds, defaults.teamBIds),
-      teamASize: clampSize(parsed.teamASize, defaults.teamASize),
-      teamBSize: clampSize(parsed.teamBSize, defaults.teamBSize),
+      teamASize: migratedSizeA,
+      teamBSize: migratedSizeB,
       bannedIds: Array.isArray(parsed.bannedIds)
         ? parsed.bannedIds.filter((id): id is string => typeof id === 'string' && validIds.has(id))
         : defaults.bannedIds,
@@ -164,7 +207,38 @@ function loadInitialState(): PersistedState {
       allowMirror: typeof parsed.allowMirror === 'boolean' ? parsed.allowMirror : defaults.allowMirror,
       fastMode: typeof parsed.fastMode === 'boolean' ? parsed.fastMode : defaults.fastMode,
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : defaults.soundEnabled,
+      soundVolume:
+        typeof parsed.soundVolume === 'number' && Number.isFinite(parsed.soundVolume)
+          ? Math.max(0, Math.min(100, Math.round(parsed.soundVolume)))
+          : DEFAULT_SETTINGS.soundVolume,
+      combatSfxEnabled:
+        typeof parsed.combatSfxEnabled === 'boolean'
+          ? parsed.combatSfxEnabled
+          : DEFAULT_SETTINGS.combatSfxEnabled,
       isDark: typeof parsed.isDark === 'boolean' ? parsed.isDark : defaults.isDark,
+      stageBackdrop:
+        parsed.stageBackdrop === 'emerald' ||
+        parsed.stageBackdrop === 'obsidian' ||
+        parsed.stageBackdrop === 'crimson' ||
+        parsed.stageBackdrop === 'auto'
+          ? parsed.stageBackdrop
+          : DEFAULT_SETTINGS.stageBackdrop,
+      cutscenesEnabled:
+        typeof parsed.cutscenesEnabled === 'boolean'
+          ? parsed.cutscenesEnabled
+          : DEFAULT_SETTINGS.cutscenesEnabled,
+      defaultSpeed:
+        parsed.defaultSpeed === 0.5 || parsed.defaultSpeed === 1 || parsed.defaultSpeed === 2
+          ? parsed.defaultSpeed
+          : DEFAULT_SETTINGS.defaultSpeed,
+      screenShakeEnabled:
+        typeof parsed.screenShakeEnabled === 'boolean'
+          ? parsed.screenShakeEnabled
+          : DEFAULT_SETTINGS.screenShakeEnabled,
+      showFloatingDamage:
+        typeof parsed.showFloatingDamage === 'boolean'
+          ? parsed.showFloatingDamage
+          : DEFAULT_SETTINGS.showFloatingDamage,
       favorites: Array.isArray(parsed.favorites)
         ? parsed.favorites.filter((id): id is string => typeof id === 'string' && validIds.has(id))
         : defaults.favorites,
@@ -180,7 +254,10 @@ export default function App() {
   const initial = useMemo(() => loadInitialState(), []);
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('arena');
+  const [analyticsView, setAnalyticsView] = useState<'compare' | 'standings'>('compare');
+  const [dummyFighterId, setDummyFighterId] = useState<string>('fifiare');
   const [matchMode, setMatchMode] = useState<MatchMode>(initial.matchMode);
+  const [balanceMode, setBalanceMode] = useState<BalanceMode>(initial.balanceMode);
   const [fighterAId, setFighterAId] = useState<string>(initial.fighterAId);
   const [fighterBId, setFighterBId] = useState<string>(initial.fighterBId);
   const [teamAIds, setTeamAIds] = useState<string[]>(initial.teamAIds);
@@ -192,7 +269,7 @@ export default function App() {
 
   const [bannedIds, setBannedIds] = useState<string[]>(initial.bannedIds);
   const [showBanManager, setShowBanManager] = useState<boolean>(false);
-  const [inspectedFighterId, setInspectedFighterId] = useState<string | null>(null);
+  const [showSettings, setShowSettings] = useState<boolean>(false);
   const [mutators, setMutators] = useState<BattleMutators>(initial.mutators);
 
   const [stanceA, setStanceA] = useState<CombatStance>(initial.stanceA);
@@ -202,15 +279,32 @@ export default function App() {
 
   const [lockA, setLockA] = useState<boolean>(false);
   const [lockB, setLockB] = useState<boolean>(false);
-  const [allowMirror, setAllowMirror] = useState<boolean>(initial.allowMirror);
-  const [fastMode, setFastMode] = useState<boolean>(initial.fastMode);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(initial.soundEnabled);
-  const [isDark, setIsDark] = useState<boolean>(initial.isDark);
+  const [settings, setSettings] = useState<ArenaSettings>(() => ({
+    soundEnabled: initial.soundEnabled,
+    soundVolume: initial.soundVolume ?? DEFAULT_SETTINGS.soundVolume,
+    combatSfxEnabled: initial.combatSfxEnabled ?? DEFAULT_SETTINGS.combatSfxEnabled,
+    isDark: initial.isDark,
+    stageBackdrop: initial.stageBackdrop ?? DEFAULT_SETTINGS.stageBackdrop,
+    cutscenesEnabled: initial.cutscenesEnabled ?? DEFAULT_SETTINGS.cutscenesEnabled,
+    defaultSpeed: initial.defaultSpeed ?? DEFAULT_SETTINGS.defaultSpeed,
+    screenShakeEnabled: initial.screenShakeEnabled ?? DEFAULT_SETTINGS.screenShakeEnabled,
+    showFloatingDamage: initial.showFloatingDamage ?? DEFAULT_SETTINGS.showFloatingDamage,
+    fastMode: initial.fastMode,
+    allowMirror: initial.allowMirror,
+  }));
   const [favorites, setFavorites] = useState<string[]>(initial.favorites);
 
+  const { allowMirror, fastMode, soundEnabled, soundVolume, isDark } = settings;
+
+  const updateSettings = useCallback((patch: Partial<ArenaSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const modeCombatants = useMemo(() => getCombatantsForMode(balanceMode), [balanceMode]);
+
   const availableCombatants = useMemo(
-    () => COMBATANTS.filter((c) => !bannedIds.includes(c.id)),
-    [bannedIds]
+    () => modeCombatants.filter((c) => !bannedIds.includes(c.id)),
+    [bannedIds, modeCombatants]
   );
 
   const [spinningA, setSpinningA] = useState<boolean>(false);
@@ -289,30 +383,36 @@ export default function App() {
   }, [availableCombatants, bannedIds, fighterAId, fighterBId, spinningA, spinningB]);
 
   const fighterA = useMemo(
-    () => availableCombatants.find((c) => c.id === fighterAId) || availableCombatants[0] || getFighterById(fighterAId),
-    [availableCombatants, fighterAId]
+    () =>
+      availableCombatants.find((c) => c.id === fighterAId) ||
+      availableCombatants[0] ||
+      getFighterById(fighterAId, modeCombatants),
+    [availableCombatants, fighterAId, modeCombatants]
   );
   const fighterB = useMemo(
-    () => availableCombatants.find((c) => c.id === fighterBId) || availableCombatants[Math.min(1, availableCombatants.length - 1)] || getFighterById(fighterBId),
-    [availableCombatants, fighterBId]
+    () =>
+      availableCombatants.find((c) => c.id === fighterBId) ||
+      availableCombatants[Math.min(1, availableCombatants.length - 1)] ||
+      getFighterById(fighterBId, modeCombatants),
+    [availableCombatants, fighterBId, modeCombatants]
   );
 
-  const sizeA = matchMode === '4v4' ? 4 : matchMode === '2v2' ? 2 : matchMode === 'custom' ? teamASize : 1;
-  const sizeB = matchMode === '4v4' ? 4 : matchMode === '2v2' ? 2 : matchMode === 'custom' ? teamBSize : 1;
+  const sizeA = matchMode === 'custom' ? teamASize : 1;
+  const sizeB = matchMode === 'custom' ? teamBSize : 1;
 
   const activeTeamA = useMemo(() => {
     if (matchMode === '1v1') return [fighterA];
-    return teamAIds.slice(0, sizeA).map((id) => getFighterById(id));
-  }, [fighterA, matchMode, sizeA, teamAIds]);
+    return teamAIds.slice(0, sizeA).map((id) => getFighterById(id, modeCombatants));
+  }, [fighterA, matchMode, modeCombatants, sizeA, teamAIds]);
 
   const activeTeamB = useMemo(() => {
     if (matchMode === '1v1') return [fighterB];
-    return teamBIds.slice(0, sizeB).map((id) => getFighterById(id));
-  }, [fighterB, matchMode, sizeB, teamBIds]);
+    return teamBIds.slice(0, sizeB).map((id) => getFighterById(id, modeCombatants));
+  }, [fighterB, matchMode, modeCombatants, sizeB, teamBIds]);
 
   const previewAnalysis = useMemo(
-    () => analyzeTeamMatchup(activeTeamA, activeTeamB, stanceA, stanceB, mutators),
-    [activeTeamA, activeTeamB, stanceA, stanceB, mutators]
+    () => analyzeTeamMatchup(activeTeamA, activeTeamB, stanceA, stanceB, mutators, balanceMode),
+    [activeTeamA, activeTeamB, balanceMode, mutators, stanceA, stanceB]
   );
 
   useEffect(() => {
@@ -323,6 +423,7 @@ export default function App() {
     try {
       const payload: PersistedState = {
         matchMode,
+        balanceMode,
         fighterAId,
         fighterBId,
         teamAIds,
@@ -335,10 +436,17 @@ export default function App() {
         stanceB,
         seriesFormat,
         forcedArenaName,
-        allowMirror,
-        fastMode,
-        soundEnabled,
-        isDark,
+        allowMirror: settings.allowMirror,
+        fastMode: settings.fastMode,
+        soundEnabled: settings.soundEnabled,
+        soundVolume: settings.soundVolume,
+        combatSfxEnabled: settings.combatSfxEnabled,
+        isDark: settings.isDark,
+        stageBackdrop: settings.stageBackdrop,
+        cutscenesEnabled: settings.cutscenesEnabled,
+        defaultSpeed: settings.defaultSpeed,
+        screenShakeEnabled: settings.screenShakeEnabled,
+        showFloatingDamage: settings.showFloatingDamage,
         favorites,
         history,
         records,
@@ -349,6 +457,7 @@ export default function App() {
     }
   }, [
     matchMode,
+    balanceMode,
     fighterAId,
     fighterBId,
     teamAIds,
@@ -361,10 +470,7 @@ export default function App() {
     stanceB,
     seriesFormat,
     forcedArenaName,
-    allowMirror,
-    fastMode,
-    soundEnabled,
-    isDark,
+    settings,
     favorites,
     history,
     records,
@@ -431,12 +537,13 @@ export default function App() {
         wasUpset,
         seriesLabel,
         mode: res.mode,
+        balanceMode: res.balanceMode || balanceMode,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
 
       setHistory((prev) => [entry, ...prev].slice(0, 40));
     },
-    []
+    [balanceMode]
   );
 
   const handleRunDuel = useCallback(
@@ -452,6 +559,7 @@ export default function App() {
         stanceB,
         forcedArenaName,
         mutators,
+        balanceMode,
       });
 
       setSeriesResult(series);
@@ -459,7 +567,7 @@ export default function App() {
       setSimulationKey((k) => k + 1);
 
       const commitOutcome = () => {
-        playResolveChime(soundEnabled);
+        playResolveChime(soundEnabled, soundVolume);
         if (series.format === 'single') {
           setStatusMessage(
             `Match resolved: ${series.seriesWinner.name} defeats ${series.seriesLoser.name}`
@@ -505,7 +613,7 @@ export default function App() {
           const timerId = window.setTimeout(() => {
             setVisiblePhases(idx + 1);
             if (idx < 3) {
-              playWheelTick(soundEnabled);
+              playWheelTick(soundEnabled, soundVolume);
             } else {
               commitOutcome();
             }
@@ -518,6 +626,7 @@ export default function App() {
       activeTeamA,
       activeTeamB,
       availableCombatants.length,
+      balanceMode,
       clearPhaseTimers,
       fastMode,
       forcedArenaName,
@@ -526,6 +635,7 @@ export default function App() {
       recordSingleMatch,
       seriesFormat,
       soundEnabled,
+      soundVolume,
       spinningA,
       spinningB,
       stanceA,
@@ -590,7 +700,7 @@ export default function App() {
         if (sliceIdx !== lastSliceIdx && duration > 100) {
           lastSliceIdx = sliceIdx;
           if (side === 'A' || !spinningARef.current) {
-            playWheelTick(soundEnabled);
+            playWheelTick(soundEnabled, soundVolume);
           }
         }
 
@@ -614,7 +724,7 @@ export default function App() {
 
       animRef.current[side] = requestAnimationFrame(frame);
     },
-    [availableCombatants, fastMode, soundEnabled]
+    [availableCombatants, fastMode, soundEnabled, soundVolume]
   );
 
   const handleRandomizeTeam = useCallback(
@@ -773,11 +883,31 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleLoadSquadsInArena = (nextAIds: string[], nextBIds: string[]) => {
+    if (spinningA || spinningB) return;
+    const sizeA = Math.max(1, Math.min(5, nextAIds.length));
+    const sizeB = Math.max(1, Math.min(5, nextBIds.length));
+    setMatchMode('custom');
+    setTeamASize(sizeA);
+    setTeamBSize(sizeB);
+    setTeamAIds((prev) => prev.map((cur, idx) => nextAIds[idx] || cur));
+    setTeamBIds((prev) => prev.map((cur, idx) => nextBIds[idx] || cur));
+    setActiveTab('arena');
+    stageMatchup(`Loaded ${sizeA}v${sizeB} playoff squads in Arena — Press Run Duel.`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleAssignFromRoster = (side: 'A' | 'B', id: string) => {
     if (bannedIds.includes(id)) return;
     setMatchMode('1v1');
     handleManualSelect(side, id);
     setActiveTab('arena');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleTestInDummy = (id: string) => {
+    setDummyFighterId(id);
+    setActiveTab('dummy');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -847,9 +977,9 @@ export default function App() {
 
   const navTabs: Array<{ id: WorkspaceTab; label: string }> = [
     { id: 'arena', label: 'Arena' },
+    { id: 'dummy', label: 'Dummy' },
     { id: 'tournament', label: 'Tournament' },
-    { id: 'compare', label: 'Compare' },
-    { id: 'standings', label: 'Standings' },
+    { id: 'analytics', label: 'Analytics' },
     { id: 'roster', label: 'Roster' },
   ];
 
@@ -862,15 +992,15 @@ export default function App() {
     () =>
       matchMode === '1v1'
         ? fighterA
-        : aggregateTeamCombatant(activeTeamA, 'Squad Alpha', mutators, stanceA),
-    [activeTeamA, fighterA, matchMode, mutators, stanceA]
+        : aggregateTeamCombatant(activeTeamA, 'Squad Alpha', mutators, stanceA, balanceMode),
+    [activeTeamA, balanceMode, fighterA, matchMode, mutators, stanceA]
   );
   const compareFighterB = useMemo(
     () =>
       matchMode === '1v1'
         ? fighterB
-        : aggregateTeamCombatant(activeTeamB, 'Squad Bravo', mutators, stanceB),
-    [activeTeamB, fighterB, matchMode, mutators, stanceB]
+        : aggregateTeamCombatant(activeTeamB, 'Squad Bravo', mutators, stanceB, balanceMode),
+    [activeTeamB, balanceMode, fighterB, matchMode, mutators, stanceB]
   );
 
   const mutatorList: Array<{ key: keyof BattleMutators; label: string }> = [
@@ -901,7 +1031,7 @@ export default function App() {
 
           <nav aria-label="Workspace navigation" className="hidden md:flex items-center gap-6 text-sm font-medium">
             {navTabs.map((t) => {
-              const active = activeTab === t.id;
+              const active = activeTab === t.id && !showSettings;
               return (
                 <button
                   key={t.id}
@@ -918,6 +1048,19 @@ export default function App() {
                 </button>
               );
             })}
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={showSettings}
+              onClick={() => setShowSettings(true)}
+              className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                showSettings
+                  ? 'border-[#28664b] dark:border-[#36986d] text-[#131b18] dark:text-[#f2efe9] font-semibold'
+                  : 'border-transparent text-[#43534d] dark:text-[#c0cbc6] hover:text-[#131b18] dark:hover:text-white'
+              }`}
+            >
+              Settings
+            </button>
           </nav>
 
           <motion.button
@@ -935,7 +1078,7 @@ export default function App() {
 
         <div className="md:hidden border-t border-[#cfd9d4] dark:border-[#293832] px-3 py-2 flex items-center justify-between gap-1.5 bg-[#e3eae6] dark:bg-[#16221e] overflow-x-auto">
           {navTabs.map((t) => {
-            const active = activeTab === t.id;
+            const active = activeTab === t.id && !showSettings;
             return (
               <button
                 key={t.id}
@@ -951,19 +1094,37 @@ export default function App() {
               </button>
             );
           })}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={showSettings}
+            onClick={() => setShowSettings(true)}
+            className={`flex-1 min-h-[36px] px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+              showSettings
+                ? 'bg-[#ffffff] dark:bg-[#253630] text-[#131b18] dark:text-[#f2efe9] shadow-sm'
+                : 'text-[#43534d] dark:text-[#c0cbc6]'
+            }`}
+          >
+            Settings
+          </button>
         </div>
       </header>
 
       <main className="max-w-[1280px] mx-auto px-4 sm:px-6 py-7 sm:py-8 flex flex-col gap-6">
-        {/* Global Matchup & Workspace Toolbar */}
-        <section
-          aria-label="Match setup and preferences"
-          className="rounded-2xl px-5 py-4 bg-[#e3eae6] dark:bg-[#16221e] border border-[#cfd9d4] dark:border-[#293832] flex flex-col gap-3.5"
-        >
+        {/* Arena & Tournament Matchup & Playoff Ruleset Toolbar */}
+        {(activeTab === 'arena' || activeTab === 'tournament') && (
+          <section
+            aria-label="Match setup and preferences"
+            className="rounded-2xl px-5 py-4 bg-[#e3eae6] dark:bg-[#16221e] border border-[#cfd9d4] dark:border-[#293832] flex flex-col gap-3.5"
+          >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-col gap-0.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#64756f] dark:text-[#8ea098]">
                 <span>{ratioTag} Matchup</span>
+                <span aria-hidden="true">·</span>
+                <span className={balanceMode === 'balanced' ? 'text-[#28664b] dark:text-[#36986d] font-semibold' : ''}>
+                  {balanceMode === 'balanced' ? 'Balanced Fight (Fair Stats & Kits)' : 'Lore Canon Rules'}
+                </span>
                 <span aria-hidden="true">·</span>
                 <span>{availableCombatants.length} Active / {bannedIds.length} Banned</span>
                 <span aria-hidden="true" className="hidden sm:inline">·</span>
@@ -987,13 +1148,53 @@ export default function App() {
           <div className="pt-3 border-t border-[#cfd9d4] dark:border-[#293832] flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
+                {/* Ruleset Balance Segmented Control */}
+                <div
+                  className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#ffffff] dark:bg-[#1e2c27] border border-[#cfd9d4] dark:border-[#293832]"
+                  role="group"
+                  aria-label="Battle balance ruleset"
+                >
+                  {(
+                    [
+                      { id: 'lore' as BalanceMode, label: 'Lore Canon' },
+                      { id: 'balanced' as BalanceMode, label: 'Balanced Fight' },
+                    ]
+                  ).map((bm) => {
+                    const active = balanceMode === bm.id;
+                    return (
+                      <button
+                        key={bm.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setBalanceMode(bm.id);
+                          stageMatchup(
+                            bm.id === 'balanced'
+                              ? 'Switched to Balanced Fight — normalized stats and fair ability kits active.'
+                              : 'Switched to Lore Canon — canonical powers, HP, and lore rules active.'
+                          );
+                        }}
+                        className={`min-h-[32px] px-3 rounded-md text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                          active
+                            ? bm.id === 'balanced'
+                              ? 'bg-[#8c5e14] text-white dark:bg-[#dfa53a] dark:text-[#0e1613]'
+                              : 'bg-[#28664b] text-white dark:bg-[#36986d] dark:text-[#0e1613]'
+                            : 'text-[#43534d] dark:text-[#c0cbc6] hover:text-[#131b18] dark:hover:text-white'
+                        }`}
+                      >
+                        {bm.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
                 {/* Match Mode Segmented Control */}
                 <div
                   className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#ffffff] dark:bg-[#1e2c27] border border-[#cfd9d4] dark:border-[#293832]"
                   role="group"
                   aria-label="Match team size mode"
                 >
-                  {(['1v1', '2v2', '4v4', 'custom'] as MatchMode[]).map((m) => {
+                  {(['1v1', 'custom'] as MatchMode[]).map((m) => {
                     const active = matchMode === m;
                     return (
                       <button
@@ -1003,8 +1204,8 @@ export default function App() {
                           setMatchMode(m);
                           stageMatchup(
                             m === 'custom'
-                              ? `Switched to Custom (${teamASize}v${teamBSize}) battle mode — adjust counts or pick a preset.`
-                              : `Switched to ${m.toUpperCase()} battle mode — Press Run Duel.`
+                              ? `Switched to Custom (${teamASize}v${teamBSize}) squad mode — adjust counts or pick 2v2, 4v4, 5v5 presets.`
+                              : 'Switched to 1V1 battle mode — Press Run Duel.'
                           );
                         }}
                         className={`min-h-[32px] px-3 rounded-md text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
@@ -1013,7 +1214,7 @@ export default function App() {
                             : 'text-[#43534d] dark:text-[#c0cbc6] hover:text-[#131b18] dark:hover:text-white'
                         }`}
                       >
-                        {m === 'custom' ? 'Custom' : m}
+                        {m === 'custom' ? 'Custom Squads' : '1v1'}
                       </button>
                     );
                   })}
@@ -1084,73 +1285,6 @@ export default function App() {
                   <ShieldBan className="w-3.5 h-3.5" aria-hidden="true" />
                   Ban Characters ({bannedIds.length})
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => setInspectedFighterId(fighterA.id)}
-                  className="min-h-[40px] px-3.5 py-1.5 rounded-lg border border-[#cfd9d4] dark:border-[#293832] bg-[#ffffff] dark:bg-[#1e2c27] text-[#28664b] dark:text-[#36986d] text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 hover:bg-[#eef2f0] dark:hover:bg-[#253630] transition-colors cursor-pointer"
-                >
-                  <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                  Ability Codex
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {matchMode === '1v1' && (
-                  <button
-                    type="button"
-                    aria-pressed={allowMirror}
-                    onClick={() => setAllowMirror((v) => !v)}
-                    className={`min-h-[40px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                      allowMirror
-                        ? 'border-[#dfca9e] bg-[#faf3e4] text-[#8c5e14] dark:border-[#dfa53a]/40 dark:bg-[#dfa53a]/15 dark:text-[#dfa53a]'
-                        : 'border-[#cfd9d4] dark:border-[#293832] bg-[#ffffff] dark:bg-[#1e2c27] text-[#43534d] dark:text-[#c0cbc6]'
-                    }`}
-                  >
-                    Mirror: {allowMirror ? 'On' : 'Off'}
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  aria-pressed={fastMode}
-                  onClick={() => setFastMode((v) => !v)}
-                  className={`min-h-[40px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    fastMode
-                      ? 'border-[#dfca9e] bg-[#faf3e4] text-[#8c5e14] dark:border-[#dfa53a]/40 dark:bg-[#dfa53a]/15 dark:text-[#dfa53a]'
-                      : 'border-[#cfd9d4] dark:border-[#293832] bg-[#ffffff] dark:bg-[#1e2c27] text-[#43534d] dark:text-[#c0cbc6]'
-                  }`}
-                >
-                  Instant: {fastMode ? 'On' : 'Off'}
-                </button>
-
-                <button
-                  type="button"
-                  aria-pressed={soundEnabled}
-                  onClick={() => setSoundEnabled((v) => !v)}
-                  className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#cfd9d4] dark:border-[#293832] bg-[#ffffff] dark:bg-[#1e2c27] text-[#43534d] dark:text-[#c0cbc6] text-xs font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  {soundEnabled ? (
-                    <Volume2 className="w-3.5 h-3.5 text-[#28664b] dark:text-[#36986d]" aria-hidden="true" />
-                  ) : (
-                    <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
-                  )}
-                  Sound
-                </button>
-
-                <button
-                  type="button"
-                  aria-pressed={isDark}
-                  onClick={() => setIsDark((v) => !v)}
-                  className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#cfd9d4] dark:border-[#293832] bg-[#ffffff] dark:bg-[#1e2c27] text-[#131b18] dark:text-[#f2efe9] text-xs font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  {isDark ? (
-                    <Sun className="w-3.5 h-3.5 text-[#dfa53a]" aria-hidden="true" />
-                  ) : (
-                    <Moon className="w-3.5 h-3.5 text-[#1e5274]" aria-hidden="true" />
-                  )}
-                  {isDark ? 'Light Theme' : 'Dark Tabletop'}
-                </button>
               </div>
             </div>
 
@@ -1182,12 +1316,13 @@ export default function App() {
               })}
             </div>
           </div>
-        </section>
+          </section>
+        )}
 
         {/* Expandable Unlimited Ban Manager */}
-        {showBanManager && (
+        {(activeTab === 'arena' || activeTab === 'tournament') && showBanManager && (
           <BanManager
-            combatants={COMBATANTS}
+            combatants={modeCombatants}
             bannedIds={bannedIds}
             isDark={isDark}
             onToggleBan={handleToggleBan}
@@ -1250,7 +1385,6 @@ export default function App() {
                             setStanceA(s);
                             stageMatchup(`Corner A stance changed to ${s}.`);
                           }}
-                          onInspectFighter={(id) => setInspectedFighterId(id)}
                         />
 
                         <div className="board-card rounded-2xl overflow-hidden border border-[#cfd9d4] dark:border-[#293832] flex flex-col">
@@ -1361,7 +1495,10 @@ export default function App() {
 
                               <button
                                 type="button"
-                                onClick={() => switchTab('compare')}
+                                onClick={() => {
+                                  setAnalyticsView('compare');
+                                  switchTab('analytics');
+                                }}
                                 className="pt-1 text-xs font-semibold text-[#28664b] dark:text-[#36986d] hover:underline inline-flex items-center justify-center gap-1 cursor-pointer"
                               >
                                 Inspect Profiles &amp; Stats
@@ -1388,7 +1525,6 @@ export default function App() {
                             setStanceB(s);
                             stageMatchup(`Corner B stance changed to ${s}.`);
                           }}
-                          onInspectFighter={(id) => setInspectedFighterId(id)}
                         />
                       </div>
                     ) : (
@@ -1438,7 +1574,6 @@ export default function App() {
                           else setStanceB(s);
                           stageMatchup(`Squad ${side === 'A' ? 'Alpha' : 'Bravo'} stance set to ${s}.`);
                         }}
-                        onInspectFighter={(id) => setInspectedFighterId(id)}
                         onRunDuel={() => handleRunDuel()}
                       />
                     )}
@@ -1446,6 +1581,7 @@ export default function App() {
 
                   <BattleSimulation
                     matchMode={matchMode}
+                    balanceMode={balanceMode}
                     teamA={activeTeamA}
                     teamB={activeTeamB}
                     previewProbA={previewAnalysis.probA}
@@ -1456,12 +1592,44 @@ export default function App() {
                     visiblePhases={visiblePhases}
                     isBusy={isBusy}
                     isDark={isDark}
+                    settings={settings}
+                    onToggleCutscenes={() =>
+                      updateSettings({ cutscenesEnabled: !settings.cutscenesEnabled })
+                    }
                     onSelectRound={setActiveRoundIndex}
-                    onInspectFighter={(id) => setInspectedFighterId(id)}
                     onRunDuel={() => handleRunDuel()}
                   />
                 </>
               )}
+            </motion.div>
+          )}
+
+          {activeTab === 'dummy' && (
+            <motion.div
+              key="tab-dummy"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <TrainingDummyLab
+                selectedFighterId={dummyFighterId}
+                balanceMode={balanceMode}
+                isDark={isDark}
+                settings={settings}
+                onSelectFighter={setDummyFighterId}
+                onChangeBalanceMode={(mode) => {
+                  setBalanceMode(mode);
+                  stageMatchup(
+                    mode === 'balanced'
+                      ? 'Switched to Balanced Fight — normalized stats and fair ability kits active.'
+                      : 'Switched to Lore Canon — canonical powers, HP, and lore rules active.'
+                  );
+                }}
+                onToggleCutscenes={() =>
+                  updateSettings({ cutscenesEnabled: !settings.cutscenesEnabled })
+                }
+              />
             </motion.div>
           )}
 
@@ -1474,156 +1642,196 @@ export default function App() {
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             >
               <TournamentBracket
-                combatants={COMBATANTS}
+                combatants={modeCombatants}
                 bannedIds={bannedIds}
                 forcedArenaName={forcedArenaName}
                 mutators={mutators}
+                balanceMode={balanceMode}
+                matchMode={matchMode}
+                teamASize={teamASize}
+                teamBSize={teamBSize}
+                seriesFormat={seriesFormat}
                 isDark={isDark}
+                onApplyMatchRatio={(sA, sB) => {
+                  setMatchMode('custom');
+                  setTeamASize(Math.max(1, Math.min(5, sA)));
+                  setTeamBSize(Math.max(1, Math.min(5, sB)));
+                  stageMatchup(`Tournament playoff ratio set to ${sA}v${sB}.`);
+                }}
                 onRecordMatch={recordSingleMatch}
                 onLoadPairInArena={handleLoadPairInArena}
+                onLoadSquadsInArena={handleLoadSquadsInArena}
               />
             </motion.div>
           )}
 
-          {activeTab === 'compare' && (
+          {activeTab === 'analytics' && (
             <motion.div
-              key="tab-compare"
+              key="tab-analytics"
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
               className="flex flex-col gap-6"
             >
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#28664b] dark:text-[#36986d]">
-                    Side-by-Side Comparison ({ratioTag})
-                  </span>
-                  <h2 className="font-headline font-bold text-2xl sm:text-3xl text-[#131b18] dark:text-[#f2efe9]">
-                    Fighter Folios, Pentagon Stats &amp; Simulation Lab
-                  </h2>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={isBusy || availableCombatants.length === 0}
-                  onClick={() => handleRunDuel()}
-                  className="min-h-[42px] px-5 py-2 rounded-lg border border-[#1b4b36] bg-[#28664b] dark:bg-[#36986d] dark:border-[#36986d] text-white dark:text-[#0e1613] text-xs font-semibold whitespace-nowrap inline-flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-45"
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div
+                  className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#e3eae6] dark:bg-[#16221e] border border-[#cfd9d4] dark:border-[#293832]"
+                  role="tablist"
+                  aria-label="Analytics subsections"
                 >
-                  <Swords className="w-3.5 h-3.5" aria-hidden="true" />
-                  Run Duel in Arena
-                </button>
+                  {(
+                    [
+                      { id: 'compare' as const, label: 'Compare & Simulation Lab' },
+                      { id: 'standings' as const, label: 'Standings & Match History' },
+                    ]
+                  ).map((sub) => {
+                    const active = analyticsView === sub.id;
+                    return (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setAnalyticsView(sub.id)}
+                        className={`min-h-[36px] px-4 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[#28664b] text-white dark:bg-[#36986d] dark:text-[#0e1613]'
+                            : 'text-[#43534d] dark:text-[#c0cbc6] hover:text-[#131b18] dark:hover:text-white'
+                        }`}
+                      >
+                        {sub.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-                <FighterDossier
-                  side="A"
-                  fighter={fighterA}
-                  stance={stanceA}
-                  mutators={mutators}
-                  isFavorite={favorites.includes(fighterA.id)}
-                  isDark={isDark}
-                  onToggleFavorite={handleToggleFavorite}
-                  onInspectFighter={(id) => setInspectedFighterId(id)}
-                />
-                <FighterDossier
-                  side="B"
-                  fighter={fighterB}
-                  stance={stanceB}
-                  mutators={mutators}
-                  isFavorite={favorites.includes(fighterB.id)}
-                  isDark={isDark}
-                  onToggleFavorite={handleToggleFavorite}
-                  onInspectFighter={(id) => setInspectedFighterId(id)}
-                />
-              </div>
+              {analyticsView === 'compare' ? (
+                <div className="flex flex-col gap-6">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-[#28664b] dark:text-[#36986d]">
+                        Side-by-Side Comparison ({ratioTag})
+                      </span>
+                      <h2 className="font-headline font-bold text-2xl sm:text-3xl text-[#131b18] dark:text-[#f2efe9]">
+                        Fighter Folios, Pentagon Stats &amp; Simulation Lab
+                      </h2>
+                    </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-5 items-stretch">
-                <div className="board-card rounded-2xl p-6 border border-[#cfd9d4] dark:border-[#293832] flex flex-col justify-between gap-4">
-                  <div className="flex flex-col gap-0.5 pb-3 border-b border-[#cfd9d4] dark:border-[#293832]">
-                    <span className="text-xs font-medium text-[#64756f] dark:text-[#8ea098]">
-                      5-Axis Pentagon Overlay
-                    </span>
-                    <h3 className="font-headline font-bold text-lg text-[#131b18] dark:text-[#f2efe9]">
-                      {compareFighterA.shortLabel} vs {compareFighterB.shortLabel}
-                    </h3>
+                    <button
+                      type="button"
+                      disabled={isBusy || availableCombatants.length === 0}
+                      onClick={() => handleRunDuel()}
+                      className="min-h-[42px] px-5 py-2 rounded-lg border border-[#1b4b36] bg-[#28664b] dark:bg-[#36986d] dark:border-[#36986d] text-white dark:text-[#0e1613] text-xs font-semibold whitespace-nowrap inline-flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-45"
+                    >
+                      <Swords className="w-3.5 h-3.5" aria-hidden="true" />
+                      Run Duel in Arena
+                    </button>
                   </div>
-                  <div className="min-h-[260px] flex items-center justify-center">
-                    <AttributeChart
-                      fighterA={compareFighterA}
-                      fighterB={compareFighterB}
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+                    <FighterDossier
+                      side="A"
+                      fighter={fighterA}
+                      stance={stanceA}
+                      mutators={mutators}
+                      balanceMode={balanceMode}
+                      isFavorite={favorites.includes(fighterA.id)}
                       isDark={isDark}
+                      onToggleFavorite={handleToggleFavorite}
+                    />
+                    <FighterDossier
+                      side="B"
+                      fighter={fighterB}
+                      stance={stanceB}
+                      mutators={mutators}
+                      balanceMode={balanceMode}
+                      isFavorite={favorites.includes(fighterB.id)}
+                      isDark={isDark}
+                      onToggleFavorite={handleToggleFavorite}
                     />
                   </div>
-                </div>
 
-                <div className="board-card rounded-2xl p-6 border border-[#cfd9d4] dark:border-[#293832] flex flex-col gap-4">
-                  <div className="flex flex-col gap-0.5 pb-3 border-b border-[#cfd9d4] dark:border-[#293832]">
-                    <span className="text-xs font-medium text-[#64756f] dark:text-[#8ea098]">
-                      Tactical Breakdown
-                    </span>
-                    <h3 className="font-headline font-bold text-lg text-[#131b18] dark:text-[#f2efe9]">
-                      Matchup Interactions &amp; Counters
-                    </h3>
-                  </div>
-
-                  {previewAnalysis.loreConnection && (
-                    <div className="p-4 rounded-xl bg-[#faf3e4] dark:bg-[#dfa53a]/10 border border-[#dfca9e] dark:border-[#dfa53a]/30">
-                      <div className="text-xs font-semibold uppercase tracking-wider text-[#8c5e14] dark:text-[#dfa53a] mb-1">
-                        {previewAnalysis.loreConnection.title}
+                  <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-5 items-stretch">
+                    <div className="board-card rounded-2xl p-6 border border-[#cfd9d4] dark:border-[#293832] flex flex-col justify-between gap-4">
+                      <div className="flex flex-col gap-0.5 pb-3 border-b border-[#cfd9d4] dark:border-[#293832]">
+                        <span className="text-xs font-medium text-[#64756f] dark:text-[#8ea098]">
+                          5-Axis Pentagon Overlay
+                        </span>
+                        <h3 className="font-headline font-bold text-lg text-[#131b18] dark:text-[#f2efe9]">
+                          {compareFighterA.shortLabel} vs {compareFighterB.shortLabel}
+                        </h3>
                       </div>
-                      <p className="text-sm text-[#131b18] dark:text-[#f2efe9] leading-relaxed">
-                        {previewAnalysis.loreConnection.body}
-                      </p>
+                      <div className="min-h-[260px] flex items-center justify-center">
+                        <AttributeChart
+                          fighterA={compareFighterA}
+                          fighterB={compareFighterB}
+                          isDark={isDark}
+                        />
+                      </div>
                     </div>
-                  )}
 
-                  <div className="flex flex-col gap-3">
-                    {previewAnalysis.interactions.map((inter) => (
-                      <div
-                        key={inter.title}
-                        className="p-3.5 rounded-xl bg-[#eef2f0] dark:bg-[#1e2c27] border border-[#cfd9d4] dark:border-[#293832]"
-                      >
-                        <div className="text-xs font-semibold text-[#131b18] dark:text-[#f2efe9] mb-1">
-                          {inter.title}
-                        </div>
-                        <p className="text-xs text-[#43534d] dark:text-[#c0cbc6] leading-relaxed">
-                          {inter.body}
-                        </p>
+                    <div className="board-card rounded-2xl p-6 border border-[#cfd9d4] dark:border-[#293832] flex flex-col gap-4">
+                      <div className="flex flex-col gap-0.5 pb-3 border-b border-[#cfd9d4] dark:border-[#293832]">
+                        <span className="text-xs font-medium text-[#64756f] dark:text-[#8ea098]">
+                          Tactical Breakdown
+                        </span>
+                        <h3 className="font-headline font-bold text-lg text-[#131b18] dark:text-[#f2efe9]">
+                          Matchup Interactions &amp; Counters
+                        </h3>
                       </div>
-                    ))}
+
+                      {previewAnalysis.loreConnection && (
+                        <div className="p-4 rounded-xl bg-[#faf3e4] dark:bg-[#dfa53a]/10 border border-[#dfca9e] dark:border-[#dfa53a]/30">
+                          <div className="text-xs font-semibold uppercase tracking-wider text-[#8c5e14] dark:text-[#dfa53a] mb-1">
+                            {previewAnalysis.loreConnection.title}
+                          </div>
+                          <p className="text-sm text-[#131b18] dark:text-[#f2efe9] leading-relaxed">
+                            {previewAnalysis.loreConnection.body}
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="flex flex-col gap-3">
+                        {previewAnalysis.interactions.map((inter) => (
+                          <div
+                            key={inter.title}
+                            className="p-3.5 rounded-xl bg-[#eef2f0] dark:bg-[#1e2c27] border border-[#cfd9d4] dark:border-[#293832]"
+                          >
+                            <div className="text-xs font-semibold text-[#131b18] dark:text-[#f2efe9] mb-1">
+                              {inter.title}
+                            </div>
+                            <p className="text-xs text-[#43534d] dark:text-[#c0cbc6] leading-relaxed">
+                              {inter.body}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
+
+                  <MonteCarloLab
+                    matchMode={matchMode}
+                    balanceMode={balanceMode}
+                    teamA={activeTeamA}
+                    teamB={activeTeamB}
+                    stanceA={stanceA}
+                    stanceB={stanceB}
+                    forcedArenaName={forcedArenaName}
+                    mutators={mutators}
+                  />
                 </div>
-              </div>
-
-              <MonteCarloLab
-                matchMode={matchMode}
-                teamA={activeTeamA}
-                teamB={activeTeamB}
-                stanceA={stanceA}
-                stanceB={stanceB}
-                forcedArenaName={forcedArenaName}
-                mutators={mutators}
-              />
-            </motion.div>
-          )}
-
-          {activeTab === 'standings' && (
-            <motion.div
-              key="tab-standings"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <TelemetryPanel
-                combatants={COMBATANTS}
-                history={history}
-                records={records}
-                onLoadRivalry={handleLoadPairInArena}
-                onExportCsv={handleExportCsv}
-                onResetHistory={handleResetHistory}
-              />
+              ) : (
+                <TelemetryPanel
+                  combatants={modeCombatants}
+                  history={history}
+                  records={records}
+                  onLoadRivalry={handleLoadPairInArena}
+                  onExportCsv={handleExportCsv}
+                  onResetHistory={handleResetHistory}
+                />
+              )}
             </motion.div>
           )}
 
@@ -1636,8 +1844,9 @@ export default function App() {
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             >
               <RosterArchive
-                combatants={COMBATANTS}
+                combatants={modeCombatants}
                 unprofiled={UNPROFILED_ROSTER}
+                balanceMode={balanceMode}
                 fighterAId={fighterA.id}
                 fighterBId={fighterB.id}
                 bannedIds={bannedIds}
@@ -1647,23 +1856,13 @@ export default function App() {
                 onFilterChange={setFilterCategory}
                 onToggleFavorite={handleToggleFavorite}
                 onToggleBan={handleToggleBan}
-                onInspectFighter={(id) => setInspectedFighterId(id)}
                 onAssignCorner={handleAssignFromRoster}
+                onTestDummy={handleTestInDummy}
               />
             </motion.div>
           )}
         </AnimatePresence>
       </main>
-
-      {inspectedFighterId && (
-        <AbilityInspector
-          initialFighterId={inspectedFighterId}
-          bannedIds={bannedIds}
-          isDark={isDark}
-          onClose={() => setInspectedFighterId(null)}
-          onAssignCorner={handleAssignFromRoster}
-        />
-      )}
 
       <footer className="max-w-[1280px] mx-auto px-4 sm:px-6 pb-10 pt-4 border-t border-[#cfd9d4] dark:border-[#293832] flex flex-wrap items-center justify-between gap-4 text-xs text-[#64756f] dark:text-[#8ea098]">
         <span>
@@ -1671,9 +1870,32 @@ export default function App() {
           Visual Roster Archives
         </span>
         <span>
-          Supports 1v1, 2v2, 4v4, Custom (1v5, 2v3, 4v2), Ability Codex, Ultimate Cutscenes &amp; Animated Fight Theater
+          Supports 1v1 &amp; Custom Squads (1v5, 2v2, 2v3, 4v2, 4v4, 5v5), Lore Canon &amp; Balanced Fight Modes, Cutscene Toggle &amp; Arena Settings
         </span>
       </footer>
+
+      <SettingsModal
+        open={showSettings}
+        settings={settings}
+        balanceMode={balanceMode}
+        historyCount={history.length}
+        onClose={() => setShowSettings(false)}
+        onUpdateSettings={updateSettings}
+        onChangeBalanceMode={(mode) => {
+          setBalanceMode(mode);
+          stageMatchup(
+            mode === 'balanced'
+              ? 'Switched to Balanced Fight — normalized stats and fair ability kits active.'
+              : 'Switched to Lore Canon — canonical powers, HP, and lore rules active.'
+          );
+        }}
+        onResetDefaults={() => {
+          setSettings(DEFAULT_SETTINGS);
+          setStatusMessage('Arena settings restored to defaults.');
+        }}
+        onExportCsv={handleExportCsv}
+        onClearHistory={handleResetHistory}
+      />
     </MotionConfig>
   );
 }

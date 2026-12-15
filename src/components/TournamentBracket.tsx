@@ -1,8 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Award, Play, RefreshCw, Shield, ShieldBan, Shuffle, Sparkles, Swords, Trophy } from 'lucide-react';
-import type { BattleMutators, BattleSimulationResult, Combatant, CombatStance } from '../types/warvel';
-import { simulateBattle } from '../engine/matchupEngine';
+import type {
+  BalanceMode,
+  BattleMutators,
+  BattleSimulationResult,
+  Combatant,
+  CombatStance,
+  MatchMode,
+  SeriesFormat,
+  SeriesSimulationResult,
+} from '../types/warvel';
+import { simulateSeries } from '../engine/matchupEngine';
 import { FighterSigil } from './FighterSigil';
 
 interface TournamentBracketProps {
@@ -10,30 +19,92 @@ interface TournamentBracketProps {
   bannedIds: string[];
   forcedArenaName: string | null;
   mutators: BattleMutators;
+  balanceMode?: BalanceMode;
+  matchMode: MatchMode;
+  teamASize: number;
+  teamBSize: number;
+  seriesFormat: SeriesFormat;
   isDark: boolean;
+  onApplyMatchRatio: (sizeA: number, sizeB: number) => void;
   onRecordMatch: (result: BattleSimulationResult, seriesLabel?: string) => void;
   onLoadPairInArena: (idA: string, idB: string) => void;
+  onLoadSquadsInArena: (teamAIds: string[], teamBIds: string[]) => void;
 }
 
 interface BracketSlotMatch {
   id: string;
   round: 'QF' | 'SF' | 'FINAL';
   label: string;
-  fighterA: Combatant | null;
-  fighterB: Combatant | null;
+  squadA: Combatant[];
+  squadB: Combatant[];
+  series: SeriesSimulationResult | null;
   result: BattleSimulationResult | null;
 }
 
-function buildSeededMatches(seeds: Combatant[]): BracketSlotMatch[] {
+const TOURNAMENT_RATIO_PRESETS: Array<{ a: number; b: number; label: string }> = [
+  { a: 2, b: 2, label: '2v2' },
+  { a: 3, b: 3, label: '3v3' },
+  { a: 4, b: 4, label: '4v4' },
+  { a: 5, b: 5, label: '5v5 War' },
+  { a: 1, b: 5, label: '1v5 Boss' },
+  { a: 2, b: 3, label: '2v3' },
+  { a: 4, b: 2, label: '4v2' },
+];
+
+function buildSquadFromSeed(
+  captain: Combatant,
+  size: number,
+  pool: Combatant[],
+  offsetSeed: number
+): Combatant[] {
+  if (size <= 1 || pool.length === 0) return [captain];
+  const squad: Combatant[] = [captain];
+  const others = pool.filter((c) => c.id !== captain.id);
+  for (let i = 1; i < size; i++) {
+    if (others.length > 0) {
+      const pick = others[(offsetSeed * 3 + i * 2) % others.length];
+      if (!squad.some((m) => m.id === pick.id)) {
+        squad.push(pick);
+      } else {
+        const fallback = others.find((c) => !squad.some((m) => m.id === c.id)) || pool[(offsetSeed + i) % pool.length];
+        squad.push(fallback);
+      }
+    } else {
+      squad.push(captain);
+    }
+  }
+  return squad;
+}
+
+function buildSeededMatches(
+  seeds: Combatant[],
+  pool: Combatant[],
+  isCustom: boolean,
+  sizeA: number,
+  sizeB: number
+): BracketSlotMatch[] {
   if (seeds.length < 8) return [];
+  const sA = isCustom ? Math.max(1, Math.min(5, sizeA)) : 1;
+  const sB = isCustom ? Math.max(1, Math.min(5, sizeB)) : 1;
+
+  const mk = (id: string, label: string, idxA: number, idxB: number): BracketSlotMatch => ({
+    id,
+    round: 'QF',
+    label,
+    squadA: buildSquadFromSeed(seeds[idxA], sA, pool, idxA),
+    squadB: buildSquadFromSeed(seeds[idxB], sB, pool, idxB + 8),
+    series: null,
+    result: null,
+  });
+
   return [
-    { id: 'QF1', round: 'QF', label: 'Quarterfinal 1', fighterA: seeds[0], fighterB: seeds[7], result: null },
-    { id: 'QF2', round: 'QF', label: 'Quarterfinal 2', fighterA: seeds[3], fighterB: seeds[4], result: null },
-    { id: 'QF3', round: 'QF', label: 'Quarterfinal 3', fighterA: seeds[1], fighterB: seeds[6], result: null },
-    { id: 'QF4', round: 'QF', label: 'Quarterfinal 4', fighterA: seeds[2], fighterB: seeds[5], result: null },
-    { id: 'SF1', round: 'SF', label: 'Semifinal 1', fighterA: null, fighterB: null, result: null },
-    { id: 'SF2', round: 'SF', label: 'Semifinal 2', fighterA: null, fighterB: null, result: null },
-    { id: 'F1', round: 'FINAL', label: 'Grand Final', fighterA: null, fighterB: null, result: null },
+    mk('QF1', 'Quarterfinal 1', 0, 7),
+    mk('QF2', 'Quarterfinal 2', 3, 4),
+    mk('QF3', 'Quarterfinal 3', 1, 6),
+    mk('QF4', 'Quarterfinal 4', 2, 5),
+    { id: 'SF1', round: 'SF', label: 'Semifinal 1', squadA: [], squadB: [], series: null, result: null },
+    { id: 'SF2', round: 'SF', label: 'Semifinal 2', squadA: [], squadB: [], series: null, result: null },
+    { id: 'F1', round: 'FINAL', label: 'Grand Final', squadA: [], squadB: [], series: null, result: null },
   ];
 }
 
@@ -53,6 +124,7 @@ function pickTopEight(list: Combatant[]): Combatant[] {
 interface GauntletBout {
   boutNumber: number;
   challenger: Combatant;
+  series: SeriesSimulationResult;
   result: BattleSimulationResult;
   survived: boolean;
 }
@@ -62,18 +134,26 @@ export function TournamentBracket({
   bannedIds,
   forcedArenaName,
   mutators,
+  balanceMode = 'lore',
+  matchMode,
+  teamASize,
+  teamBSize,
+  seriesFormat,
   isDark,
+  onApplyMatchRatio,
   onRecordMatch,
   onLoadPairInArena,
+  onLoadSquadsInArena,
 }: TournamentBracketProps) {
   const available = useMemo(
     () => combatants.filter((c) => !bannedIds.includes(c.id)),
     [combatants, bannedIds]
   );
 
+  const isCustomSquads = matchMode === 'custom';
   const [subMode, setSubMode] = useState<'bracket' | 'gauntlet'>('bracket');
   const [matches, setMatches] = useState<BracketSlotMatch[]>(() =>
-    buildSeededMatches(pickRandomEight(available))
+    buildSeededMatches(pickRandomEight(available), available, isCustomSquads, teamASize, teamBSize)
   );
 
   const [gauntletChampionId, setGauntletChampionId] = useState<string>(available[0]?.id || 'allen');
@@ -82,17 +162,29 @@ export function TournamentBracket({
   const [gauntletEnded, setGauntletEnded] = useState<boolean>(false);
   const [bestStreak, setBestStreak] = useState<number>(0);
 
-  // Sync bracket & gauntlet when bans change
+  // Sync bracket when bans, matchMode, or squad sizes change
   useEffect(() => {
     setMatches((prev) => {
+      if (available.length < 8) return [];
       const hasBanned = prev.some(
         (m) =>
-          (m.fighterA && bannedIds.includes(m.fighterA.id)) ||
-          (m.fighterB && bannedIds.includes(m.fighterB.id))
+          m.squadA.some((c) => bannedIds.includes(c.id)) ||
+          m.squadB.some((c) => bannedIds.includes(c.id))
       );
-      if (available.length < 8) return [];
-      if (prev.length === 0 || hasBanned) {
-        return buildSeededMatches(pickRandomEight(available));
+      const expectedA = isCustomSquads ? teamASize : 1;
+      const expectedB = isCustomSquads ? teamBSize : 1;
+      const firstMatch = prev[0];
+      const sizeMismatch =
+        !firstMatch || firstMatch.squadA.length !== expectedA || firstMatch.squadB.length !== expectedB;
+
+      if (prev.length === 0 || hasBanned || sizeMismatch) {
+        return buildSeededMatches(
+          pickRandomEight(available),
+          available,
+          isCustomSquads,
+          teamASize,
+          teamBSize
+        );
       }
       return prev;
     });
@@ -102,7 +194,7 @@ export function TournamentBracket({
       setGauntletBouts([]);
       setGauntletEnded(false);
     }
-  }, [available, bannedIds, gauntletChampionId]);
+  }, [available, bannedIds, gauntletChampionId, isCustomSquads, teamASize, teamBSize]);
 
   const championFighter = useMemo(
     () => available.find((c) => c.id === gauntletChampionId) || available[0] || combatants[0],
@@ -110,28 +202,49 @@ export function TournamentBracket({
   );
 
   const finalMatch = matches[6];
-  const bracketChampion = finalMatch?.result ? finalMatch.result.winner : null;
-  const nextReadyIndex = matches.findIndex((m) => m.fighterA && m.fighterB && !m.result);
+  const finalSeries = finalMatch?.series || null;
+  const bracketChampionSquad = finalSeries
+    ? finalSeries.seriesWinnerSide === 'A'
+      ? finalMatch.squadA
+      : finalMatch.squadB
+    : null;
+  const bracketChampion = bracketChampionSquad?.[0] || null;
+  const nextReadyIndex = matches.findIndex(
+    (m) => m.squadA.length > 0 && m.squadB.length > 0 && !m.result
+  );
 
   const computeNextBracketState = (
     current: BracketSlotMatch[],
     idx: number
   ): { next: BracketSlotMatch[]; recorded?: { res: BattleSimulationResult; label: string } } => {
     const target = current[idx];
-    if (!target || !target.fighterA || !target.fighterB || target.result) {
+    if (!target || target.squadA.length === 0 || target.squadB.length === 0 || target.result) {
       return { next: current };
     }
-    const res = simulateBattle(target.fighterA, target.fighterB, { forcedArenaName, mutators });
+    const series = simulateSeries(target.squadA, target.squadB, matchMode, seriesFormat, {
+      forcedArenaName,
+      mutators,
+      balanceMode,
+    });
+    const decisiveRound = series.rounds[series.rounds.length - 1];
+    const advancingSquad = series.seriesWinnerSide === 'A' ? target.squadA : target.squadB;
 
-    const updated = current.map((m, i) => (i === idx ? { ...m, result: res } : { ...m }));
-    if (target.id === 'QF1') updated[4] = { ...updated[4], fighterA: res.winner };
-    if (target.id === 'QF2') updated[4] = { ...updated[4], fighterB: res.winner };
-    if (target.id === 'QF3') updated[5] = { ...updated[5], fighterA: res.winner };
-    if (target.id === 'QF4') updated[5] = { ...updated[5], fighterB: res.winner };
-    if (target.id === 'SF1') updated[6] = { ...updated[6], fighterA: res.winner };
-    if (target.id === 'SF2') updated[6] = { ...updated[6], fighterB: res.winner };
+    const updated = current.map((m, i) =>
+      i === idx ? { ...m, series, result: decisiveRound } : { ...m }
+    );
+    if (target.id === 'QF1') updated[4] = { ...updated[4], squadA: advancingSquad };
+    if (target.id === 'QF2') updated[4] = { ...updated[4], squadB: advancingSquad };
+    if (target.id === 'QF3') updated[5] = { ...updated[5], squadA: advancingSquad };
+    if (target.id === 'QF4') updated[5] = { ...updated[5], squadB: advancingSquad };
+    if (target.id === 'SF1') updated[6] = { ...updated[6], squadA: advancingSquad };
+    if (target.id === 'SF2') updated[6] = { ...updated[6], squadB: advancingSquad };
 
-    return { next: updated, recorded: { res, label: `Bracket · ${target.label}` } };
+    const seriesSuffix =
+      seriesFormat === 'single' ? '' : ` (${seriesFormat.toUpperCase()} ${series.winsA}-${series.winsB})`;
+    return {
+      next: updated,
+      recorded: { res: decisiveRound, label: `Bracket · ${target.label}${seriesSuffix}` },
+    };
   };
 
   const handleStepMatch = () => {
@@ -152,7 +265,9 @@ export function TournamentBracket({
     const toRecord: Array<{ res: BattleSimulationResult; label: string }> = [];
     let guard = 0;
     while (guard < 10) {
-      const idx = state.findIndex((m) => m.fighterA && m.fighterB && !m.result);
+      const idx = state.findIndex(
+        (m) => m.squadA.length > 0 && m.squadB.length > 0 && !m.result
+      );
       if (idx === -1) break;
       const { next, recorded } = computeNextBracketState(state, idx);
       state = next;
@@ -165,7 +280,7 @@ export function TournamentBracket({
 
   const handleNewDraw = (mode: 'random' | 'seeded') => {
     const seeds = mode === 'seeded' ? pickTopEight(available) : pickRandomEight(available);
-    setMatches(buildSeededMatches(seeds));
+    setMatches(buildSeededMatches(seeds, available, isCustomSquads, teamASize, teamBSize));
   };
 
   const handleResetGauntlet = (newChampId?: string) => {
@@ -181,17 +296,30 @@ export function TournamentBracket({
     const finalPool = filteredPool.length > 0 ? filteredPool : pool;
     const challenger = finalPool[Math.floor(Math.random() * finalPool.length)];
 
-    const result = simulateBattle(championFighter, challenger, {
+    const champSquad = isCustomSquads
+      ? buildSquadFromSeed(championFighter, teamASize, available, currentBouts.length)
+      : [championFighter];
+    const chalSquad = isCustomSquads
+      ? buildSquadFromSeed(challenger, teamBSize, available, currentBouts.length + 5)
+      : [challenger];
+
+    const series = simulateSeries(champSquad, chalSquad, matchMode, seriesFormat, {
       stanceA: gauntletStance,
       forcedArenaName,
       mutators,
+      balanceMode,
     });
-    const survived = result.winnerSide === 'A';
-    onRecordMatch(result, `Gauntlet #${currentBouts.length + 1}`);
+    const result = series.rounds[series.rounds.length - 1];
+    const survived = series.seriesWinnerSide === 'A';
+    onRecordMatch(
+      result,
+      `Gauntlet #${currentBouts.length + 1}${seriesFormat !== 'single' ? ` · ${seriesFormat.toUpperCase()}` : ''}`
+    );
 
     return {
       boutNumber: currentBouts.length + 1,
       challenger,
+      series,
       result,
       survived,
     };
@@ -229,19 +357,27 @@ export function TournamentBracket({
   };
 
   const currentStreak = gauntletBouts.filter((b) => b.survived).length;
+  const formatTag =
+    seriesFormat === 'bo5' ? 'Bo5' : seriesFormat === 'bo3' ? 'Bo3' : 'Single';
+  const ratioTag = isCustomSquads ? `${teamASize}v${teamBSize} Squads` : '1v1';
 
   return (
     <section aria-labelledby="heading-tournament" className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-0.5">
           <span className="text-xs font-semibold uppercase tracking-wider text-[#28664b] dark:text-[#36986d]">
-            Tournament Modes · {available.length} Active Fighters
+            Tournament Playoffs · {ratioTag} · {formatTag} ·{' '}
+            {balanceMode === 'balanced' ? 'Balanced Fight' : 'Lore Canon'}
           </span>
           <h2
             id="heading-tournament"
             className="font-headline font-bold text-2xl sm:text-3xl text-[#131b18] dark:text-[#f2efe9]"
           >
-            {subMode === 'bracket' ? '8-Fighter Knockout Bracket' : 'Champion Survival Gauntlet'}
+            {subMode === 'bracket'
+              ? isCustomSquads
+                ? `8-Squad ${teamASize}v${teamBSize} Knockout Bracket`
+                : '8-Fighter Knockout Bracket'
+              : 'Champion Survival Gauntlet'}
           </h2>
         </div>
 
@@ -259,7 +395,7 @@ export function TournamentBracket({
                 : 'text-[#43534d] dark:text-[#c0cbc6] hover:text-[#131b18] dark:hover:text-white'
             }`}
           >
-            8-Fighter Bracket
+            {isCustomSquads ? '8-Squad Bracket' : '8-Fighter Bracket'}
           </button>
           <button
             type="button"
@@ -275,6 +411,37 @@ export function TournamentBracket({
         </div>
       </div>
 
+      {/* Playoff Squad Ratio Preset Bar (when Custom Squads is active) */}
+      {isCustomSquads && (
+        <div className="board-card rounded-2xl px-4 py-3 border border-[#cfd9d4] dark:border-[#293832] flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-[#43534d] dark:text-[#c0cbc6]">
+            <strong className="font-semibold text-[#131b18] dark:text-[#f2efe9]">
+              Playoff Squad Ratio ({teamASize}v{teamBSize}):
+            </strong>{' '}
+            Switch bracket team sizes for 2v2, 4v4, 5v5, or asymmetric playoffs.
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {TOURNAMENT_RATIO_PRESETS.map((p) => {
+              const active = teamASize === p.a && teamBSize === p.b;
+              return (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => onApplyMatchRatio(p.a, p.b)}
+                  className={`min-h-[30px] px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                    active
+                      ? 'border-[#1b4b36] bg-[#28664b] text-white dark:bg-[#36986d] dark:border-[#36986d] dark:text-[#0e1613]'
+                      : 'border-[#cfd9d4] dark:border-[#293832] bg-[#eef2f0] dark:bg-[#1e2c27] text-[#43534d] dark:text-[#c0cbc6] hover:border-[#28664b]'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {subMode === 'bracket' ? (
         available.length < 8 ? (
           <div className="board-card rounded-2xl p-8 border border-[#cfd9d4] dark:border-[#293832] flex flex-col items-center text-center gap-3">
@@ -284,7 +451,7 @@ export function TournamentBracket({
             </h3>
             <p className="text-sm text-[#43534d] dark:text-[#c0cbc6] max-w-[52ch]">
               You currently have {available.length} unbanned fighters ({bannedIds.length} banned).
-              Unban at least {8 - available.length} more character(s) to seed an 8-player bracket, or
+              Unban at least {8 - available.length} more character(s) to seed an 8-seed bracket, or
               switch to Survival Gauntlet.
             </p>
           </div>
@@ -333,7 +500,7 @@ export function TournamentBracket({
               </div>
             </div>
 
-            {bracketChampion && (
+            {bracketChampion && bracketChampionSquad && (
               <motion.div
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -352,14 +519,18 @@ export function TournamentBracket({
                     <div>
                       <div className="text-xs font-semibold uppercase tracking-wider text-[#8c5e14] dark:text-[#dfa53a] inline-flex items-center gap-1.5">
                         <Award className="w-3.5 h-3.5" aria-hidden="true" />
-                        Tournament Champion Crowned
+                        {isCustomSquads ? 'Playoff Squad Champion Crowned' : 'Tournament Champion Crowned'}
                       </div>
                       <div className="font-headline font-bold text-2xl text-[#131b18] dark:text-[#f2efe9]">
-                        {bracketChampion.name}
+                        {bracketChampionSquad.length > 1
+                          ? `${bracketChampion.shortLabel} Squad (${bracketChampionSquad.map((m) => m.shortLabel).join(', ')})`
+                          : bracketChampion.name}
                       </div>
                       <div className="text-xs text-[#43534d] dark:text-[#c0cbc6]">
-                        {bracketChampion.title} · Defeated {finalMatch.result?.loser.name} in{' '}
-                        {finalMatch.result?.rng.arenaCondition}
+                        {finalSeries && finalSeries.format !== 'single'
+                          ? `${finalSeries.format.toUpperCase()} (${finalSeries.winsA}–${finalSeries.winsB}) · `
+                          : ''}
+                        Defeated {finalMatch.result?.loser.name} in {finalMatch.result?.rng.arenaCondition}
                       </div>
                     </div>
                   </div>
@@ -387,9 +558,16 @@ export function TournamentBracket({
                     match={m}
                     isDark={isDark}
                     onResolve={() => handleRunSpecificMatch(i)}
-                    onInspect={() =>
-                      m.fighterA && m.fighterB && onLoadPairInArena(m.fighterA.id, m.fighterB.id)
-                    }
+                    onInspect={() => {
+                      if (m.squadA.length > 1 || m.squadB.length > 1) {
+                        onLoadSquadsInArena(
+                          m.squadA.map((c) => c.id),
+                          m.squadB.map((c) => c.id)
+                        );
+                      } else if (m.squadA[0] && m.squadB[0]) {
+                        onLoadPairInArena(m.squadA[0].id, m.squadB[0].id);
+                      }
+                    }}
                   />
                 ))}
               </div>
@@ -405,9 +583,16 @@ export function TournamentBracket({
                       match={m}
                       isDark={isDark}
                       onResolve={() => handleRunSpecificMatch(4 + i)}
-                      onInspect={() =>
-                        m.fighterA && m.fighterB && onLoadPairInArena(m.fighterA.id, m.fighterB.id)
-                      }
+                      onInspect={() => {
+                        if (m.squadA.length > 1 || m.squadB.length > 1) {
+                          onLoadSquadsInArena(
+                            m.squadA.map((c) => c.id),
+                            m.squadB.map((c) => c.id)
+                          );
+                        } else if (m.squadA[0] && m.squadB[0]) {
+                          onLoadPairInArena(m.squadA[0].id, m.squadB[0].id);
+                        }
+                      }}
                     />
                   ))}
                 </div>
@@ -422,11 +607,18 @@ export function TournamentBracket({
                     match={matches[6]}
                     isDark={isDark}
                     onResolve={() => handleRunSpecificMatch(6)}
-                    onInspect={() =>
-                      matches[6]?.fighterA &&
-                      matches[6]?.fighterB &&
-                      onLoadPairInArena(matches[6].fighterA.id, matches[6].fighterB.id)
-                    }
+                    onInspect={() => {
+                      const fin = matches[6];
+                      if (!fin) return;
+                      if (fin.squadA.length > 1 || fin.squadB.length > 1) {
+                        onLoadSquadsInArena(
+                          fin.squadA.map((c) => c.id),
+                          fin.squadB.map((c) => c.id)
+                        );
+                      } else if (fin.squadA[0] && fin.squadB[0]) {
+                        onLoadPairInArena(fin.squadA[0].id, fin.squadB[0].id);
+                      }
+                    }}
                   />
                 </div>
               </div>
@@ -595,6 +787,11 @@ export function TournamentBracket({
                       </div>
 
                       <div className="flex items-center gap-3 text-xs font-mono-label tabular-nums">
+                        {b.series.format !== 'single' && (
+                          <span className="text-[#8c5e14] dark:text-[#dfa53a] font-semibold">
+                            {b.series.winsA}-{b.series.winsB}
+                          </span>
+                        )}
                         <span className="text-[#43534d] dark:text-[#c0cbc6]">
                           Roll {b.result.rng.decisiveRoll} ({winOdds}% odds)
                         </span>
@@ -632,26 +829,43 @@ function BracketMatchCard({
   onInspect: () => void;
 }) {
   if (!match) return null;
-  const ready = Boolean(match.fighterA && match.fighterB);
+  const ready = match.squadA.length > 0 && match.squadB.length > 0;
   const res = match.result;
-  const winA = res?.winnerSide === 'A';
-  const winB = res?.winnerSide === 'B';
+  const series = match.series;
+  const winA = series ? series.seriesWinnerSide === 'A' : res?.winnerSide === 'A';
+  const winB = series ? series.seriesWinnerSide === 'B' : res?.winnerSide === 'B';
 
   const isUpset =
     res &&
     (res.winnerSide === 'A' ? res.rng.finalProbA : 100 - res.rng.finalProbA) < 50 &&
     !res.analysis.specialVerdict?.includes('Royal Command');
 
+  const leadA = match.squadA[0] || null;
+  const leadB = match.squadB[0] || null;
+
+  const formatSquadTitle = (squad: Combatant[]) => {
+    if (squad.length === 0) return '';
+    if (squad.length === 1) return squad[0].name;
+    return `${squad[0].shortLabel} Squad (${squad.slice(0, 3).map((m) => m.shortLabel).join(', ')}${squad.length > 3 ? ` +${squad.length - 3}` : ''})`;
+  };
+
   return (
     <div className="board-card rounded-xl p-4 border border-[#cfd9d4] dark:border-[#293832] flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="font-semibold text-[#64756f] dark:text-[#8ea098]">{match.label}</span>
-        {isUpset && (
-          <span className="inline-flex items-center gap-1 font-semibold text-[#a42c2d] dark:text-[#e05656]">
-            <Sparkles className="w-3 h-3" aria-hidden="true" />
-            Upset
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {series && series.format !== 'single' && (
+            <span className="font-mono-label text-[10px] font-bold text-[#8c5e14] dark:text-[#dfa53a]">
+              {series.format.toUpperCase()} {series.winsA}-{series.winsB}
+            </span>
+          )}
+          {isUpset && (
+            <span className="inline-flex items-center gap-1 font-semibold text-[#a42c2d] dark:text-[#e05656]">
+              <Sparkles className="w-3 h-3" aria-hidden="true" />
+              Upset
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col divide-y divide-[#cfd9d4] dark:divide-[#293832] border-y border-[#cfd9d4] dark:border-[#293832]">
@@ -665,14 +879,14 @@ function BracketMatchCard({
           }`}
         >
           <span className="flex items-center gap-2 min-w-0 truncate">
-            {match.fighterA ? (
+            {leadA ? (
               <>
                 <FighterSigil
-                  sigil={match.fighterA.sigil}
+                  sigil={leadA.sigil}
                   color={winA ? (isDark ? '#36986d' : '#28664b') : isDark ? '#e05656' : '#a42c2d'}
                   size={16}
                 />
-                <span className="truncate">{match.fighterA.name}</span>
+                <span className="truncate text-xs sm:text-sm">{formatSquadTitle(match.squadA)}</span>
               </>
             ) : (
               <span className="text-xs text-[#64756f] dark:text-[#8ea098] italic">
@@ -697,14 +911,14 @@ function BracketMatchCard({
           }`}
         >
           <span className="flex items-center gap-2 min-w-0 truncate">
-            {match.fighterB ? (
+            {leadB ? (
               <>
                 <FighterSigil
-                  sigil={match.fighterB.sigil}
+                  sigil={leadB.sigil}
                   color={winB ? (isDark ? '#36986d' : '#28664b') : isDark ? '#5398db' : '#1e5274'}
                   size={16}
                 />
-                <span className="truncate">{match.fighterB.name}</span>
+                <span className="truncate text-xs sm:text-sm">{formatSquadTitle(match.squadB)}</span>
               </>
             ) : (
               <span className="text-xs text-[#64756f] dark:text-[#8ea098] italic">
