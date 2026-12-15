@@ -506,6 +506,12 @@ export function AnimatedFightStage({
     let camZoom = 1;
     let camFocusX = width / 2;
     let camFocusY = height / 2;
+    const flares: Array<{ x: number; y: number; life: number; size: number; color: string; rot: number }> = [];
+    let ultFx = 0;
+    let ultColor = '#ffffff';
+    let ultX = width / 2;
+    let ultY = height / 2;
+    let slowMo = 0;
     let comboSide: 'A' | 'B' | null = null;
     let comboCount = 0;
     let comboFade = 0;
@@ -1208,6 +1214,14 @@ export function AnimatedFightStage({
         defRig.vy = defRig.isBanished ? -10 : isFinisher ? -6 : ev.isCrit ? -4 : -2;
         defRig.tilt = dir * (ev.isCrit ? 0.42 : 0.2);
         defRig.scale = 0.86;
+        flares.push({
+          x: defRig.x,
+          y: defRig.y,
+          life: 1,
+          size: isFinisher ? 150 : isUlt ? 120 : ev.isCrit ? 86 : 52,
+          color: ev.isCrit || isFinisher ? '#fde68a' : auraColor,
+          rot: Math.random() * Math.PI,
+        });
       }
 
       shockwaves.push({
@@ -1244,6 +1258,13 @@ export function AnimatedFightStage({
         camFocusX = (atkRig.x + defRig.x) / 2;
         camFocusY = (atkRig.y + defRig.y) / 2;
         if (isFinisher || isUlt) impactFlash = 1;
+        if ((isFinisher || isUlt) && !reducedMotion) {
+          ultFx = 1;
+          ultColor = auraColor;
+          ultX = defRig.x;
+          ultY = defRig.y;
+          slowMo = isFinisher ? 0.9 : 0.45;
+        }
       } else {
         shake = Math.max(shake, 3);
       }
@@ -1416,6 +1437,10 @@ export function AnimatedFightStage({
         hitStop = Math.max(0, hitStop - dtRaw);
         simDt = effectiveDt * 0.08;
       }
+      if (slowMo > 0 && isPlayingRef.current && cutsceneTimer <= 0) {
+        slowMo = Math.max(0, slowMo - dtRaw);
+        simDt *= 0.38;
+      }
       clock += simDt;
 
       if (simulation && isPlayingRef.current && cutsceneTimer <= 0 && eventCursor < totalEvents) {
@@ -1552,6 +1577,11 @@ export function AnimatedFightStage({
 
       shake = Math.max(0, shake - dtRaw * 28);
       impactFlash = Math.max(0, impactFlash - dtRaw * 4.5);
+      ultFx = Math.max(0, ultFx - dtRaw * 1.05);
+      for (let i = flares.length - 1; i >= 0; i--) {
+        flares[i].life -= dtRaw * 3.6;
+        if (flares[i].life <= 0) flares.splice(i, 1);
+      }
       comboFade = Math.max(0, comboFade - dtRaw);
       camZoom += (1 - camZoom) * Math.min(1, dtRaw * 5.2);
       camFocusX += (width / 2 - camFocusX) * Math.min(1, dtRaw * 4.5);
@@ -1988,25 +2018,38 @@ export function AnimatedFightStage({
         ctx.restore();
       });
 
+      // Additive glow layer: slashes, shockwaves, spark streaks and impact flares
       slashes.forEach((sl) => {
         ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
         ctx.translate(sl.x, sl.y);
         ctx.rotate(sl.angle);
         ctx.globalAlpha = Math.max(0, sl.life);
         ctx.strokeStyle = sl.color;
+        ctx.shadowColor = sl.color;
+        ctx.shadowBlur = 16;
         ctx.lineWidth = sl.width * sl.life;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(-sl.length / 2, 0);
         ctx.quadraticCurveTo(0, -16, sl.length / 2, 0);
         ctx.stroke();
+        // bright white core
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ffffff';
+        ctx.globalAlpha = Math.max(0, sl.life) * 0.8;
+        ctx.lineWidth = Math.max(1, sl.width * sl.life * 0.3);
+        ctx.stroke();
         ctx.restore();
       });
 
       shockwaves.forEach((sw) => {
         ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = Math.max(0, sw.life);
         ctx.strokeStyle = sw.color;
+        ctx.shadowColor = sw.color;
+        ctx.shadowBlur = 14;
         ctx.lineWidth = sw.lineWidth * sw.life;
         ctx.beginPath();
         if (sw.ellipseRatio) {
@@ -2020,17 +2063,67 @@ export function AnimatedFightStage({
 
       particles.forEach((p) => {
         ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = Math.max(0, p.life);
-        ctx.fillStyle = p.color;
+        const speed = Math.hypot(p.vx, p.vy);
+        if (speed > 2.6) {
+          // fast sparks are drawn as streaks along their motion
+          ctx.strokeStyle = p.color;
+          ctx.lineCap = 'round';
+          ctx.lineWidth = Math.max(1, p.size * 0.7);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 2.4, p.y - p.vy * 2.4);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+
+      flares.forEach((fl) => {
+        const t = Math.max(0, fl.life);
+        const r = fl.size * (1.25 - t * 0.55);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.translate(fl.x, fl.y);
+        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+        glow.addColorStop(0, `rgba(255,255,255,${0.85 * t})`);
+        glow.addColorStop(0.35, fl.color);
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 0.55 * t;
+        ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
         ctx.fill();
+        // four-point lens star
+        ctx.globalAlpha = t;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 2.2 * t + 0.6;
+        for (let k = 0; k < 2; k++) {
+          ctx.save();
+          ctx.rotate(fl.rot + (k * Math.PI) / 2);
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.95, 0);
+          ctx.lineTo(r * 0.95, 0);
+          ctx.stroke();
+          ctx.restore();
+        }
         ctx.restore();
       });
 
       floatTexts.forEach((f) => {
         ctx.save();
         ctx.globalAlpha = Math.max(0, f.life);
+        const pop = 1 + Math.max(0, f.life - 0.8) * (f.isFinisher ? 3 : f.isCrit ? 3.5 : 2.5);
+        const tx = Math.min(width - 90, Math.max(90, f.x));
+        ctx.translate(tx, f.y);
+        ctx.scale(pop, pop);
+        ctx.translate(-tx, -f.y);
         ctx.font = f.isFinisher
           ? '800 17px "IBM Plex Mono", monospace'
           : f.isCrit
@@ -2039,9 +2132,9 @@ export function AnimatedFightStage({
         ctx.textAlign = 'center';
         ctx.lineWidth = 3;
         ctx.strokeStyle = dark ? '#0e1613' : '#ffffff';
-        ctx.strokeText(f.text, f.x, f.y);
+        ctx.strokeText(f.text, tx, f.y);
         ctx.fillStyle = f.color;
-        ctx.fillText(f.text, f.x, f.y);
+        ctx.fillText(f.text, tx, f.y);
         ctx.restore();
       });
 
@@ -2051,6 +2144,64 @@ export function AnimatedFightStage({
       }
 
       ctx.restore();
+
+      // Cinematic ultimate / finisher layer (screen space)
+      if (ultFx > 0.01) {
+        const e = ultFx;
+        const intro = Math.min(1, (1 - e) * 7); // bars slam in quickly
+        const outro = Math.min(1, e * 3); // and ease out at the end
+        const k = intro * outro;
+
+        // dim the arena and tint the edges with the attacker's color
+        const dim = ctx.createRadialGradient(width / 2, height / 2, height * 0.25, width / 2, height / 2, width * 0.65);
+        dim.addColorStop(0, 'rgba(0,0,0,0)');
+        dim.addColorStop(1, `rgba(0,0,0,${0.55 * k})`);
+        ctx.fillStyle = dim;
+        ctx.fillRect(0, 0, width, height);
+
+        // radial speed lines converging on the impact point
+        const fx = width / 2 + (ultX - camFocusX) * camZoom;
+        const fy = height / 2 + (ultY - camFocusY) * camZoom;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = ultColor;
+        ctx.lineCap = 'round';
+        const lineCount = 34;
+        for (let i = 0; i < lineCount; i++) {
+          const ang = (i / lineCount) * Math.PI * 2 + Math.sin(i * 12.9898) * 0.08;
+          const inner = 70 + ((i * 37) % 60) + (1 - e) * 40;
+          const outer = inner + 140 + ((i * 53) % 120);
+          ctx.globalAlpha = 0.5 * k * (0.35 + ((i * 29) % 10) / 16);
+          ctx.lineWidth = 1 + ((i * 17) % 3);
+          ctx.beginPath();
+          ctx.moveTo(fx + Math.cos(ang) * inner, fy + Math.sin(ang) * inner * 0.8);
+          ctx.lineTo(fx + Math.cos(ang) * outer, fy + Math.sin(ang) * outer * 0.8);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // cinematic letterbox bars
+        const barH = 30 * k;
+        ctx.fillStyle = 'rgba(0,0,0,0.92)';
+        ctx.fillRect(0, 0, width, barH);
+        ctx.fillRect(0, height - barH, width, barH);
+        ctx.fillStyle = ultColor;
+        ctx.globalAlpha = 0.85 * k;
+        ctx.fillRect(0, barH - 2, width, 2);
+        ctx.fillRect(0, height - barH, width, 2);
+        ctx.globalAlpha = 1;
+
+        // chromatic split ghost on the first moments of the hit
+        if (e > 0.7) {
+          const off = (e - 0.7) * 22;
+          ctx.save();
+          ctx.globalCompositeOperation = 'screen';
+          ctx.globalAlpha = 0.28;
+          ctx.drawImage(canvas, off * dpr, 0, canvas.width, canvas.height, 0, 0, width, height);
+          ctx.drawImage(canvas, -off * dpr, 0, canvas.width, canvas.height, 0, 0, width, height);
+          ctx.restore();
+        }
+      }
 
       const avgHpA = rigsA.reduce((s, r) => s + r.displayHp, 0) / countA;
       const avgBurnA = rigsA.reduce((s, r) => s + r.burnHp, 0) / countA;
