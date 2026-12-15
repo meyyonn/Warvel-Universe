@@ -1298,6 +1298,23 @@ export function AnimatedFightStage({
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, width, height);
 
+      // Soft pulsing spotlight behind each corner, plus an edge vignette for depth
+      const pulse = 0.5 + 0.5 * Math.sin(nowSec * 1.6);
+      const spot = (cx: number, rgb: string) => {
+        const g = ctx.createRadialGradient(cx, height / 2 + 24, 10, cx, height / 2 + 24, 230);
+        g.addColorStop(0, `rgba(${rgb},${(dark ? 0.16 : 0.1) + pulse * 0.05})`);
+        g.addColorStop(1, `rgba(${rgb},0)`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, width, height);
+      };
+      spot(215, '248,113,113');
+      spot(width - 215, '96,165,250');
+      const vig = ctx.createRadialGradient(width / 2, height / 2, height * 0.45, width / 2, height / 2, width * 0.62);
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, dark ? 'rgba(0,0,0,0.38)' : 'rgba(19,27,24,0.14)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, width, height);
+
       ambientMotes.forEach((m) => {
         const py = arenaName.includes('Infernal')
           ? (((m.y - nowSec * m.spd * 1.4) % height) + height) % height

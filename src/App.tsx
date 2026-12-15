@@ -908,13 +908,21 @@ export default function App() {
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => switchTab(t.id)}
-                  className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`relative py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'border-[#28664b] dark:border-[#36986d] text-[#131b18] dark:text-[#f2efe9] font-semibold'
-                      : 'border-transparent text-[#43534d] dark:text-[#c0cbc6] hover:text-[#131b18] dark:hover:text-white'
+                      ? 'text-[#131b18] dark:text-[#f2efe9] font-semibold'
+                      : 'text-[#43534d] dark:text-[#c0cbc6] hover:text-[#131b18] dark:hover:text-white'
                   }`}
                 >
                   {t.label}
+                  {active && (
+                    <motion.span
+                      layoutId="nav-underline"
+                      className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-[#28664b] dark:bg-[#36986d]"
+                      transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+                      aria-hidden="true"
+                    />
+                  )}
                 </button>
               );
             })}
