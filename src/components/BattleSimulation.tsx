@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Award, BookOpen, Check, Copy, Dices, Lock, RotateCcw, Sparkles, Swords } from 'lucide-react';
+import { Award, Check, Copy, Dices, Lock, RotateCcw, Sparkles, Swords } from 'lucide-react';
 import type {
   BattleSimulationResult,
   Combatant,
@@ -28,7 +28,6 @@ interface BattleSimulationProps {
   isBusy: boolean;
   isDark: boolean;
   onSelectRound: (idx: number) => void;
-  onInspectFighter: (id: string) => void;
   onRunDuel: () => void;
 }
 
@@ -52,7 +51,6 @@ export function BattleSimulation({
   isBusy,
   isDark,
   onSelectRound,
-  onInspectFighter,
   onRunDuel,
 }: BattleSimulationProps) {
   const [bannerError, setBannerError] = useState(false);
@@ -264,15 +262,6 @@ export function BattleSimulation({
                         ))}
                       </div>
                     )}
-
-                    <button
-                      type="button"
-                      onClick={() => onInspectFighter(fighter.id)}
-                      className="min-h-[32px] px-2.5 py-1 rounded-lg border border-[#cfd9d4] dark:border-[#293832] bg-[#eef2f0] dark:bg-[#1e2c27] text-[11px] font-semibold text-[#28664b] dark:text-[#36986d] inline-flex items-center gap-1 cursor-pointer hover:bg-[#e3eae6] dark:hover:bg-[#253630]"
-                    >
-                      <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                      Full Kit
-                    </button>
                   </div>
                 </div>
                 <p className="text-xs text-[#43534d] dark:text-[#c0cbc6] leading-relaxed -mt-1">

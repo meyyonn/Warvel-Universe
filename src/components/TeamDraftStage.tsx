@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BookOpen, Lock, Shuffle, Swords, Unlock } from 'lucide-react';
+import { ArrowLeftRight, Lock, Shuffle, Swords, Unlock } from 'lucide-react';
 import { motion } from 'motion/react';
 import { ROLE_META } from '../data/warvelData';
 import type { Combatant, CombatStance, MatchMode, MatchupAnalysis } from '../types/warvel';
@@ -29,7 +29,6 @@ interface TeamDraftStageProps {
   onRandomizeBoth: () => void;
   onSwapTeams: () => void;
   onStanceChange: (side: 'A' | 'B', stance: CombatStance) => void;
-  onInspectFighter: (id: string) => void;
   onRunDuel: () => void;
 }
 
@@ -65,7 +64,6 @@ export function TeamDraftStage({
   onRandomizeBoth,
   onSwapTeams,
   onStanceChange,
-  onInspectFighter,
   onRunDuel,
 }: TeamDraftStageProps) {
   const synA = computeTeamSynergy(teamA);
@@ -168,17 +166,6 @@ export function TeamDraftStage({
                       </option>
                     ))}
                   </select>
-                  {member && (
-                    <button
-                      type="button"
-                      title={`Inspect ${member.name}'s abilities`}
-                      aria-label={`Inspect ${member.name} abilities`}
-                      onClick={() => onInspectFighter(member.id)}
-                      className="p-2 rounded-lg border border-[#cfd9d4] dark:border-[#293832] bg-[#ffffff] dark:bg-[#16221e] text-[#28664b] dark:text-[#36986d] hover:bg-[#e3eae6] dark:hover:bg-[#253630] cursor-pointer shrink-0"
-                    >
-                      <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  )}
                   <button
                     type="button"
                     aria-pressed={isLocked}

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { BookOpen, Lock, RefreshCw, Unlock } from 'lucide-react';
+import { Lock, RefreshCw, Unlock } from 'lucide-react';
 import { ROLE_META } from '../data/warvelData';
 import type { Combatant, CombatStance } from '../types/warvel';
 import { STANCE_CONFIGS } from '../engine/matchupEngine';
@@ -19,7 +19,6 @@ interface FateWheelProps {
   onSpinSingle: () => void;
   onManualSelect: (id: string) => void;
   onStanceChange: (stance: CombatStance) => void;
-  onInspectFighter: (id: string) => void;
 }
 
 const SLICE_LIGHT_A = ['#f3eceb', '#e8dcdc', '#f8f2f2', '#dfcece'];
@@ -41,7 +40,6 @@ export function FateWheel({
   onSpinSingle,
   onManualSelect,
   onStanceChange,
-  onInspectFighter,
 }: FateWheelProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isSideA = side === 'A';
@@ -227,14 +225,6 @@ export function FateWheel({
               <p className="text-[11px] text-[#43534d] dark:text-[#c0cbc6] leading-snug truncate">
                 {selectedFighter.roleNote}
               </p>
-              <button
-                type="button"
-                onClick={() => onInspectFighter(selectedFighter.id)}
-                className="text-[11px] font-semibold text-[#28664b] dark:text-[#36986d] inline-flex items-center gap-1 shrink-0 hover:underline cursor-pointer"
-              >
-                <BookOpen className="w-3 h-3" aria-hidden="true" />
-                Abilities
-              </button>
             </div>
           </div>
         )}

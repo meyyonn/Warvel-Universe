@@ -105,7 +105,7 @@ export function AbilityInspector({
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="ability-codex-title"
+      aria-labelledby="fighter-kit-title"
       className="fixed inset-0 z-50 bg-[#0e1613]/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
     >
       <div className="board-card w-full max-w-[1120px] max-h-[90vh] rounded-2xl border border-[#cfd9d4] dark:border-[#293832] overflow-hidden flex flex-col shadow-2xl">
@@ -115,10 +115,10 @@ export function AbilityInspector({
             <BookOpen className="w-5 h-5 text-[#28664b] dark:text-[#36986d] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-[#28664b] dark:text-[#36986d]">
-                Ability &amp; Ultimate Codex
+                Fighter Kit
               </div>
               <h2
-                id="ability-codex-title"
+                id="fighter-kit-title"
                 className="font-headline font-bold text-lg text-[#131b18] dark:text-[#f2efe9] truncate"
               >
                 Canon Combat Kits, Charged Attacks &amp; Ultimate Cutscenes
@@ -129,7 +129,7 @@ export function AbilityInspector({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Ability Codex"
+            aria-label="Close fighter kit"
             className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[#cfd9d4] dark:border-[#293832] bg-[#ffffff] dark:bg-[#1e2c27] text-xs font-semibold text-[#131b18] dark:text-[#f2efe9] inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#e3eae6] dark:hover:bg-[#253630]"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -151,7 +151,7 @@ export function AbilityInspector({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search fighter or ability…"
-                aria-label="Filter ability codex"
+                aria-label="Filter fighter kit"
                 className="min-h-[36px] w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#ffffff] dark:bg-[#16221e] border border-[#b2c1ba] dark:border-[#394d45] text-xs text-[#131b18] dark:text-[#f2efe9]"
               />
             </div>

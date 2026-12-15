@@ -3,7 +3,6 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   ArrowLeftRight,
   ArrowRight,
-  BookOpen,
   Moon,
   RefreshCw,
   ShieldBan,
@@ -1093,14 +1092,6 @@ export default function App() {
                   Ban Characters ({bannedIds.length})
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setInspectedFighterId(fighterA.id)}
-                  className="min-h-[40px] px-3.5 py-1.5 rounded-lg border border-[#cfd9d4] dark:border-[#293832] bg-[#ffffff] dark:bg-[#1e2c27] text-[#28664b] dark:text-[#36986d] text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 hover:bg-[#eef2f0] dark:hover:bg-[#253630] transition-colors cursor-pointer"
-                >
-                  <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                  Ability Codex
-                </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -1258,7 +1249,6 @@ export default function App() {
                             setStanceA(s);
                             stageMatchup(`Corner A stance changed to ${s}.`);
                           }}
-                          onInspectFighter={(id) => setInspectedFighterId(id)}
                         />
 
                         <div className="board-card rounded-2xl overflow-hidden border border-[#cfd9d4] dark:border-[#293832] flex flex-col">
@@ -1396,7 +1386,6 @@ export default function App() {
                             setStanceB(s);
                             stageMatchup(`Corner B stance changed to ${s}.`);
                           }}
-                          onInspectFighter={(id) => setInspectedFighterId(id)}
                         />
                       </div>
                     ) : (
@@ -1446,7 +1435,6 @@ export default function App() {
                           else setStanceB(s);
                           stageMatchup(`Squad ${side === 'A' ? 'Alpha' : 'Bravo'} stance set to ${s}.`);
                         }}
-                        onInspectFighter={(id) => setInspectedFighterId(id)}
                         onRunDuel={() => handleRunDuel()}
                       />
                     )}
@@ -1465,7 +1453,6 @@ export default function App() {
                     isBusy={isBusy}
                     isDark={isDark}
                     onSelectRound={setActiveRoundIndex}
-                    onInspectFighter={(id) => setInspectedFighterId(id)}
                     onRunDuel={() => handleRunDuel()}
                   />
                 </>
@@ -1532,7 +1519,6 @@ export default function App() {
                   isFavorite={favorites.includes(fighterA.id)}
                   isDark={isDark}
                   onToggleFavorite={handleToggleFavorite}
-                  onInspectFighter={(id) => setInspectedFighterId(id)}
                 />
                 <FighterDossier
                   side="B"
@@ -1542,7 +1528,6 @@ export default function App() {
                   isFavorite={favorites.includes(fighterB.id)}
                   isDark={isDark}
                   onToggleFavorite={handleToggleFavorite}
-                  onInspectFighter={(id) => setInspectedFighterId(id)}
                 />
               </div>
 
@@ -1679,7 +1664,7 @@ export default function App() {
           Visual Roster Archives
         </span>
         <span>
-          Supports 1v1, 2v2, 4v4, Custom (1v5, 2v3, 4v2), Ability Codex, Ultimate Cutscenes &amp; Animated Fight Theater
+          Supports 1v1, 2v2, 4v4, Custom (1v5, 2v3, 4v2), Roster Kit Viewer, Ultimate Cutscenes &amp; Animated Fight Theater
         </span>
       </footer>
     </MotionConfig>
