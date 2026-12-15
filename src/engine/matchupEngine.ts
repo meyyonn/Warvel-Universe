@@ -15,6 +15,7 @@ import type {
   SeriesFormat,
   SeriesSimulationResult,
 } from '../types/warvel';
+import { BALANCED_RULES, balanceCombatant, runBalancedCombat } from './balancedEngine';
 
 export interface ArenaCondition {
   name: string;
@@ -23,6 +24,7 @@ export interface ArenaCondition {
 }
 
 export const DEFAULT_MUTATORS: BattleMutators = {
+  balanced: false,
   equalized: false,
   highVolatility: false,
   suddenDeath: false,
@@ -76,6 +78,9 @@ export function applyStanceAndMutators(
   stance: CombatStance,
   mutators: BattleMutators
 ): Combatant {
+  if (mutators.balanced) {
+    return applyStanceToFighter(balanceCombatant(fighter), stance);
+  }
   let base = fighter;
   if (mutators.equalized) {
     base = {
@@ -320,6 +325,21 @@ interface SimFighterState {
   powerUpBoost: number;
 }
 
+function runAbilityCombatSimulation(
+  teamA: Combatant[],
+  teamB: Combatant[],
+  arena: ArenaCondition | null,
+  mutators: BattleMutators,
+  rng: () => number,
+  collectLog: boolean
+): CombatOutcomeRaw {
+  if (mutators.balanced) {
+    const damageScale = mutators.suddenDeath ? 1.55 : mutators.highVolatility ? 1.25 : 1;
+    return runBalancedCombat(teamA, teamB, damageScale, rng, collectLog);
+  }
+  return runLoreCombatSimulation(teamA, teamB, arena, mutators, rng, collectLog);
+}
+
 interface CombatOutcomeRaw {
   winnerSide: 'A' | 'B';
   events: FightKeyframeEvent[];
@@ -358,7 +378,7 @@ function makeFighterState(side: 'A' | 'B', idx: number, fighter: Combatant): Sim
   };
 }
 
-function runAbilityCombatSimulation(
+function runLoreCombatSimulation(
   teamA: Combatant[],
   teamB: Combatant[],
   arena: ArenaCondition | null,
@@ -1307,6 +1327,45 @@ export function analyzeTeamMatchup(
     probA = Math.max(1, Math.min(99, probA));
   }
 
+  if (mutators.balanced) {
+    probA = Math.max(10, Math.min(90, probA));
+    const lead = (side: Combatant[]) => side[0];
+    const a0 = lead(teamA);
+    const b0 = lead(teamB);
+    const gap = Math.abs(probA - 50);
+    return {
+      loreConnection: {
+        title: 'Balanced Fight Rules',
+        body: BALANCED_RULES.join(' '),
+      },
+      interactions: isSingle
+        ? [
+            {
+              title: `${a0.role.toUpperCase()} vs ${b0.role.toUpperCase()}`,
+              body: `${a0.shortLabel} (${a0.stats.offense} OFF / ${a0.stats.defense} DEF / ${a0.stats.tactics} TAC / ${a0.stats.hax} SPC / ${a0.stats.mobility} MOB) meets ${b0.shortLabel} (${b0.stats.offense} / ${b0.stats.defense} / ${b0.stats.tactics} / ${b0.stats.hax} / ${b0.stats.mobility}).`,
+            },
+            {
+              title: `${a0.kit[2].name} vs ${b0.kit[2].name}`,
+              body: `Both charged attacks hit with identical power, so the effect type (${a0.kit[2].effectKind} vs ${b0.kit[2].effectKind}) and role stats decide the exchange.`,
+            },
+          ]
+        : [
+            {
+              title: `${rawTeamA.length}v${rawTeamB.length} Balanced Squad Clash`,
+              body: 'Each fighter has the same HP and stat budget, so squad roles and ability types decide the fight.',
+            },
+          ],
+      probA,
+      specialVerdict: null,
+      decisiveFactor:
+        gap <= 6
+          ? 'Evenly matched under balanced rules. Role stats, crits and dodges decide the result.'
+          : `${probA > 50 ? a0.shortLabel : b0.shortLabel}'s role stats and ability types have the edge in this balanced matchup (${Math.max(probA, 100 - probA)}%).`,
+      synergyLabelA: 'Balanced Squad',
+      synergyLabelB: 'Balanced Squad',
+    };
+  }
+
   if (isSingle) {
     const fA = rawTeamA[0];
     const fB = rawTeamB[0];
@@ -1505,10 +1564,9 @@ export function simulateTeamBattle(
   const winner = winnerSide === 'A' ? aggA : aggB;
   const loser = winnerSide === 'A' ? aggB : aggA;
 
-  const effectiveProbA = Math.max(
-    1,
-    Math.min(99, chosenArena.applyProbShift(aggA, aggB, analysis.probA))
-  );
+  const effectiveProbA = mutators.balanced
+    ? analysis.probA
+    : Math.max(1, Math.min(99, chosenArena.applyProbShift(aggA, aggB, analysis.probA)));
   const finalProbA = outcome.royalOverride
     ? winnerSide === 'A'
       ? 99
@@ -1525,10 +1583,16 @@ export function simulateTeamBattle(
   const momentum = outcome.quarterRatios;
 
   const isUpset =
-    (winnerSide === 'A' ? finalProbA : 100 - finalProbA) < 50 &&
+    (winnerSide === 'A' ? finalProbA : 100 - finalProbA) < (mutators.balanced ? 40 : 50) &&
     !analysis.specialVerdict?.includes('Royal Command');
 
-  const archetype = mutators.suddenDeath
+  const archetype = mutators.balanced
+    ? mutators.suddenDeath
+      ? 'Balanced Sudden Death'
+      : isUpset
+        ? 'Balanced Upset'
+        : 'Balanced Clash'
+    : mutators.suddenDeath
     ? 'Sudden Death Blitz'
     : outcome.banishedVictory
       ? 'Territorial Banishment'
@@ -1593,7 +1657,9 @@ export function simulateTeamBattle(
     events,
     rng: {
       arenaCondition: chosenArena.name,
-      arenaEffect: chosenArena.effect,
+      arenaEffect: mutators.balanced
+        ? 'Balanced Fight: arena effects are cosmetic only.'
+        : chosenArena.effect,
       baseProbA: analysis.probA,
       effectiveProbA,
       finalProbA,
@@ -1682,7 +1748,7 @@ export function runMonteCarloSimulation(
     if (r.winnerSide === 'A') winsA += 1;
     else winsB += 1;
     const winProb = r.winnerSide === 'A' ? r.rng.finalProbA : 100 - r.rng.finalProbA;
-    if (winProb < 50 && !r.analysis.specialVerdict) upsets += 1;
+    if (winProb < (r.mutators.balanced ? 40 : 50) && !r.analysis.specialVerdict) upsets += 1;
     rollSum += r.rng.decisiveRoll;
     archetypeCounts[r.rng.archetype] = (archetypeCounts[r.rng.archetype] || 0) + 1;
     const aStat = arenaStats[r.rng.arenaCondition] || { count: 0, winsA: 0 };

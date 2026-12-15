@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Moon,
   RefreshCw,
+  Scale,
   ShieldBan,
   Sun,
   Swords,
@@ -12,6 +13,12 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { COMBATANTS, UNPROFILED_ROSTER } from './data/warvelData';
+import {
+  BALANCED_HP,
+  balanceCombatant,
+  BALANCED_RULES,
+  BALANCED_STAT_TOTAL,
+} from './engine/balancedEngine';
 import {
   ARENA_CONDITIONS,
   DEFAULT_MUTATORS,
@@ -295,6 +302,14 @@ export default function App() {
     () => availableCombatants.find((c) => c.id === fighterBId) || availableCombatants[Math.min(1, availableCombatants.length - 1)] || getFighterById(fighterBId),
     [availableCombatants, fighterBId]
   );
+
+  // In Balanced Fight Mode the cards show the balanced HP, tier and stats that the fight will use
+  const displayCombatants = useMemo(
+    () => (mutators.balanced ? availableCombatants.map(balanceCombatant) : availableCombatants),
+    [availableCombatants, mutators.balanced]
+  );
+  const shownFighterA = mutators.balanced ? balanceCombatant(fighterA) : fighterA;
+  const shownFighterB = mutators.balanced ? balanceCombatant(fighterB) : fighterB;
 
   const sizeA = matchMode === '4v4' ? 4 : matchMode === '2v2' ? 2 : matchMode === 'custom' ? teamASize : 1;
   const sizeB = matchMode === '4v4' ? 4 : matchMode === '2v2' ? 2 : matchMode === 'custom' ? teamBSize : 1;
@@ -872,6 +887,19 @@ export default function App() {
     [activeTeamB, fighterB, matchMode, mutators, stanceB]
   );
 
+  const handleToggleBalanced = () => {
+    setMutators((prev) =>
+      prev.balanced
+        ? { ...prev, balanced: false }
+        : { ...prev, balanced: true, equalized: false, noHax: false }
+    );
+    stageMatchup(
+      mutators.balanced
+        ? 'Balanced Fight Mode off. Lore rules are back. Press Run Duel.'
+        : 'Balanced Fight Mode on. Stats and ability power are equal. Press Run Duel.'
+    );
+  };
+
   const mutatorList: Array<{ key: keyof BattleMutators; label: string }> = [
     { key: 'equalized', label: 'Equalized Stats' },
     { key: 'highVolatility', label: 'High Volatility' },
@@ -1153,23 +1181,72 @@ export default function App() {
               </div>
             </div>
 
+            {/* Balanced Fight Mode */}
+            <div
+              className={`flex flex-col gap-2 rounded-xl border px-3.5 py-3 transition-colors ${
+                mutators.balanced
+                  ? 'border-[#28664b]/60 dark:border-[#36986d]/60 bg-[#28664b]/8 dark:bg-[#36986d]/10'
+                  : 'border-[#cfd9d4] dark:border-[#293832]'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Scale className="w-4 h-4 text-[#28664b] dark:text-[#36986d] shrink-0" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[#131b18] dark:text-[#f2efe9]">
+                      Balanced Fight Mode
+                    </div>
+                    <p className="text-xs text-[#43534d] dark:text-[#c0cbc6]">
+                      Fair fights: equal HP, equal stat budget and equal ability power. Lore does not decide the winner.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={mutators.balanced}
+                  onClick={handleToggleBalanced}
+                  className={`min-h-[36px] px-4 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                    mutators.balanced
+                      ? 'border-[#1b4b36] bg-[#28664b] text-white dark:bg-[#36986d] dark:border-[#36986d] dark:text-[#0e1613]'
+                      : 'border-[#cfd9d4] dark:border-[#293832] bg-[#ffffff] dark:bg-[#1e2c27] text-[#131b18] dark:text-[#f2efe9]'
+                  }`}
+                >
+                  {mutators.balanced ? 'Balanced: ON' : 'Balanced: OFF'}
+                </button>
+              </div>
+              {mutators.balanced && (
+                <ul className="text-xs text-[#43534d] dark:text-[#c0cbc6] grid gap-1 sm:grid-cols-2 list-disc pl-5">
+                  <li>
+                    {BALANCED_HP} HP and {BALANCED_STAT_TOTAL} stat points for every fighter
+                  </li>
+                  {BALANCED_RULES.slice(1).map((rule) => (
+                    <li key={rule}>{rule}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
             {/* Arena Mutators Row */}
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#cfd9d4] dark:border-[#293832]">
               <span className="text-xs font-semibold text-[#43534d] dark:text-[#c0cbc6] mr-1">
                 Mutators:
               </span>
               {mutatorList.map((m) => {
-                const active = mutators[m.key];
+                const lockedByBalanced = mutators.balanced && (m.key === 'equalized' || m.key === 'noHax');
+                const active = mutators[m.key] && !lockedByBalanced;
                 return (
                   <button
                     key={m.key}
                     type="button"
                     aria-pressed={active}
+                    disabled={lockedByBalanced}
+                    title={lockedByBalanced ? 'Already built into Balanced Fight Mode' : undefined}
                     onClick={() => {
                       setMutators((prev) => ({ ...prev, [m.key]: !prev[m.key] }));
                       stageMatchup(`Toggled ${m.label} mutator — Press Run Duel.`);
                     }}
-                    className={`min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                       active
                         ? 'border-[#1b4b36] bg-[#28664b] text-white dark:bg-[#36986d] dark:border-[#36986d] dark:text-[#0e1613]'
                         : 'border-[#cfd9d4] dark:border-[#293832] bg-[#ffffff] dark:bg-[#1e2c27] text-[#43534d] dark:text-[#c0cbc6]'
@@ -1234,8 +1311,8 @@ export default function App() {
                       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_252px_minmax(0,1fr)] gap-5 items-stretch">
                         <FateWheel
                           side="A"
-                          combatants={availableCombatants}
-                          selectedFighter={fighterA}
+                          combatants={displayCombatants}
+                          selectedFighter={shownFighterA}
                           stance={stanceA}
                           angle={angleA}
                           locked={lockA}
@@ -1371,8 +1448,8 @@ export default function App() {
 
                         <FateWheel
                           side="B"
-                          combatants={availableCombatants}
-                          selectedFighter={fighterB}
+                          combatants={displayCombatants}
+                          selectedFighter={shownFighterB}
                           stance={stanceB}
                           angle={angleB}
                           locked={lockB}
@@ -1393,9 +1470,9 @@ export default function App() {
                         mode={matchMode}
                         teamASize={teamASize}
                         teamBSize={teamBSize}
-                        availableCombatants={availableCombatants}
-                        teamA={activeTeamA}
-                        teamB={activeTeamB}
+                        availableCombatants={displayCombatants}
+                        teamA={mutators.balanced ? activeTeamA.map(balanceCombatant) : activeTeamA}
+                        teamB={mutators.balanced ? activeTeamB.map(balanceCombatant) : activeTeamB}
                         locksA={locksA}
                         locksB={locksB}
                         stanceA={stanceA}
@@ -1442,8 +1519,8 @@ export default function App() {
 
                   <BattleSimulation
                     matchMode={matchMode}
-                    teamA={activeTeamA}
-                    teamB={activeTeamB}
+                    teamA={mutators.balanced ? activeTeamA.map(balanceCombatant) : activeTeamA}
+                    teamB={mutators.balanced ? activeTeamB.map(balanceCombatant) : activeTeamB}
                     previewProbA={previewAnalysis.probA}
                     seriesFormat={seriesFormat}
                     seriesResult={seriesResult}

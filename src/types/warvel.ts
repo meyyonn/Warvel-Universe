@@ -15,6 +15,7 @@ export type MatchMode = '1v1' | '2v2' | '4v4' | 'custom';
 export type SeriesFormat = 'single' | 'bo3' | 'bo5';
 
 export interface BattleMutators {
+  balanced: boolean;
   equalized: boolean;
   highVolatility: boolean;
   suddenDeath: boolean;
