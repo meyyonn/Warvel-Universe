@@ -106,6 +106,18 @@ export function FighterSigil({ sigil, color, size = 24 }: FighterSigilProps) {
           <path d="M8.5 9.5h2M13.5 11.5h2" />
         </>
       )}
+      {sigil === 'inferno' && (
+        <>
+          <path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.4.2 1.4 1 2.2 1.8 2.6C10.6 8 11.2 5.5 12 3Z" />
+          <path d="M12 21c-1.6 0-2.6-1.2-2.6-2.6 0-1.3 1.2-2 2.6-3.4 1.4 1.4 2.6 2.1 2.6 3.4 0 1.4-1 2.6-2.6 2.6Z" />
+        </>
+      )}
+      {sigil === 'speed' && (
+        <>
+          <path d="M3 8h9M2 12h12M4 16h8" />
+          <path d="M14 4l7 8-7 8v-5h-3v-6h3V4Z" />
+        </>
+      )}
     </svg>
   );
 }

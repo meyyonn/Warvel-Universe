@@ -1048,6 +1048,43 @@ function runLoreCombatSimulation(
           loreReaction = 'Pre-placed battlefield holo-bombs detonate!';
           isCrit = true;
         }
+      } else if (fId === 'fifiare') {
+        atkCategory = 'energy';
+        if (chosenAbility.slot === 'attack') {
+          rawDmg = 48 + actor.fighter.stats.offense * 0.42;
+          statusTag = 'HEAT LASH';
+          actor.ultCharge = Math.min(100, actor.ultCharge + 4);
+        } else if (chosenAbility.slot === 'charged') {
+          rawDmg = 60 + actor.fighter.stats.offense * 0.5;
+          statusTag = 'FLARE BLAST';
+          loreReaction = 'Concentrated fire and heat detonate in a wide blast';
+          isCrit = true;
+        } else {
+          rawDmg = 96 + actor.fighter.stats.offense * 0.7;
+          statusTag = 'BLEFIARE';
+          loreReaction = 'Blue plasma supernova — enormous energy expended';
+          actor.hp = Math.max(1, actor.hp - Math.round(actor.maxHp * 0.06));
+          isCrit = true;
+        }
+      } else if (fId === 'framezone') {
+        atkCategory = 'physical';
+        if (chosenAbility.slot === 'attack') {
+          rawDmg = 40 + actor.fighter.stats.offense * 0.4;
+          statusTag = 'FTL BARRAGE';
+        } else if (chosenAbility.slot === 'charged') {
+          atkCategory = 'cosmic';
+          def.shieldHp = 0;
+          rawDmg = 56 + actor.fighter.stats.offense * 0.46;
+          statusTag = 'PHASE STRIKE';
+          loreReaction = 'Molecular vibration phases through guards and barriers';
+          isCrit = true;
+        } else {
+          atkCategory = 'cosmic';
+          rawDmg = 84 + actor.fighter.stats.offense * 0.62;
+          statusTag = 'SPEED FORCE';
+          loreReaction = 'Self-generated Speed Force tears through time and space';
+          isCrit = true;
+        }
       } else {
         // Morphing (Infiltrator — physical & voice copy only)
         atkCategory = 'physical';
@@ -1118,6 +1155,15 @@ function runLoreCombatSimulation(
         def.ultCharge = Math.min(100, def.ultCharge + 16);
         finalDmg *= 0.58;
         if (!loreReaction) loreReaction = 'Near-Impenetrable Skin dampens impact (+16% Ult)';
+      } else if (def.fighter.id === 'fifiare' && allowAbilities && (fId === 'satanstar' || fId === 'allen') && atkCategory !== 'banish') {
+        def.ultCharge = Math.min(100, def.ultCharge + 20);
+        finalDmg *= 0.55;
+        statusTag = 'FIRE ABSORBED';
+        loreReaction = 'Fifiare takes control of foreign flames and heat';
+      } else if (def.fighter.id === 'framezone' && allowAbilities && fId !== 'anti_zero' && fId !== 'gigamonit' && rng() < 0.3) {
+        finalDmg *= 0.1;
+        statusTag = 'PHASED';
+        loreReaction = 'Framezone vibrates through the attack';
       } else if (def.fighter.id === 'satanstar' && atkCategory === 'magic' && allowAbilities) {
         def.ultCharge = Math.min(100, def.ultCharge + 18);
         finalDmg *= 0.35;

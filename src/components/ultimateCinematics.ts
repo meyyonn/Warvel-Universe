@@ -40,6 +40,7 @@ export const ULT_FLAGS: Record<string, UltFlags> = {
   takame_eudoki: { vanish: true, behind: true },
   syphron: { rush: true },
   gigamonit: { squash: true },
+  framezone: { rush: true },
 };
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -964,6 +965,109 @@ function titran(ctx: CanvasRenderingContext2D, c: UltCine, layer: Layer, p: Phas
   }
 }
 
+
+function fifiare(ctx: CanvasRenderingContext2D, c: UltCine, layer: Layer, p: Phase) {
+  const hot = ease(p.cp);
+  if (layer === 'back') {
+    // heat haze + flame column that turns from orange to blue plasma
+    for (let i = 0; i < 40; i++) {
+      const a = rnd(i) * Math.PI * 2;
+      const rise = (c.now * (60 + rnd(i + 2) * 70) + rnd(i + 5) * 120) % 130;
+      const rr = 14 + rnd(i + 8) * 38 * (1 - p.sp * 0.5);
+      const col = p.cp > 0.55 ? (i % 2 ? '#93c5fd' : '#e0f2fe') : i % 2 ? '#fb923c' : '#fde047';
+      dot(ctx, c.ax + Math.cos(a) * rr, c.ay + 42 - rise, 2 + rnd(i + 3) * 3, col, 0.85 * hot * (1 - p.ip));
+    }
+    ellipse(ctx, c.ax, c.ay + 42, 20 + 80 * hot, (20 + 80 * hot) * 0.28, p.cp > 0.55 ? '#60a5fa' : '#fb923c', 3, 0.9 * (1 - p.ip));
+  } else {
+    const blue = p.cp > 0.55;
+    glow(ctx, c.ax, c.ay, 30 + 95 * hot, blue ? '#60a5fa' : '#f97316', (0.3 + 0.55 * hot) * (1 - ease(p.sp)));
+    glow(ctx, c.ax, c.ay, 14 + 40 * hot, '#ffffff', 0.9 * hot * (1 - ease(p.sp)));
+    if (p.sp > 0 && p.ip <= 0) {
+      const u = ease(p.sp);
+      const x = lerp(c.ax, c.tx, u);
+      const y = lerp(c.ay, c.ty, u) - Math.sin(Math.PI * u) * 36;
+      glow(ctx, x, y, 66, '#3b82f6', 0.95);
+      glow(ctx, x, y, 34, '#e0f2fe', 1);
+      dot(ctx, x, y, 11, '#ffffff', 1);
+    }
+    if (p.ip > 0) {
+      const core = Math.max(0, 1 - p.ip * 1.5);
+      glow(ctx, c.tx, c.ty, 60 + 250 * ease(p.ip), '#bfdbfe', 0.9 * (1 - p.ip * 0.7));
+      glow(ctx, c.tx, c.ty, 30 + 100 * core, '#ffffff', core);
+      for (let k = 0; k < 4; k++) {
+        const e = clamp01(p.ip * 1.25 - k * 0.1);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = (1 - e) * 0.9;
+        ctx.strokeStyle = k % 2 ? '#e0f2fe' : '#3b82f6';
+        ctx.lineWidth = 8 - k * 1.5;
+        ctx.beginPath();
+        ctx.arc(c.tx, c.ty, 16 + e * 330, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2 + rnd(i) * 0.2;
+        const len = (80 + rnd(i + 4) * 200) * ease(p.ip * 1.4);
+        stroke(ctx, [[c.tx + Math.cos(a) * 24, c.ty + Math.sin(a) * 24], [c.tx + Math.cos(a) * (24 + len), c.ty + Math.sin(a) * (24 + len)]], i % 2 ? '#bfdbfe' : '#60a5fa', 3.5, 1 - p.ip);
+      }
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = Math.max(0, 0.6 - p.ip * 2);
+      ctx.fillRect(c.tx - 600, c.ty - 400, 1200, 800);
+      ctx.restore();
+    }
+  }
+}
+
+function framezone(ctx: CanvasRenderingContext2D, c: UltCine, layer: Layer, p: Phase) {
+  const k = Math.floor(c.now * 18);
+  if (layer === 'back') {
+    // time-slows: vibrating ghosts and wind streaks while charging
+    for (let i = 0; i < 5; i++) {
+      c.ghost(c.ax + (rnd(k + i) - 0.5) * 16 * p.cp, c.ay + (rnd(k + i * 3) - 0.5) * 6, 0.22 * p.cp * (1 - p.sp), i % 2 ? '#fde047' : '#67e8f9');
+    }
+    for (let i = 0; i < 18; i++) {
+      const y = c.ay - 70 + rnd(i) * 150;
+      const x = c.ax - c.dir * (20 + rnd(i + 3) * 100);
+      stroke(ctx, [[x, y], [x - c.dir * (30 + rnd(i + 6) * 50) * p.cp, y]], i % 2 ? '#fde047' : '#67e8f9', 1.8, 0.7 * (1 - p.ip));
+    }
+    // time-travel ring shows up for the rush
+    if (p.sp > 0) {
+      const r = 20 + 140 * ease(p.sp);
+      ellipse(ctx, c.tx, c.ty, r, r, '#67e8f9', 3, 0.8 * (1 - p.ip), [8, 6]);
+      ellipse(ctx, c.tx, c.ty, r * 0.6, r * 0.6, '#fde047', 2, 0.8 * (1 - p.ip));
+      for (let i = 1; i <= 6; i++) {
+        const u = ease(p.sp) - i * 0.07;
+        if (u > 0 && p.ip <= 0) c.ghost(lerp(c.ax, c.tx - c.dir * 50, u), lerp(c.ay, c.ty, u), 0.5 - i * 0.07, i % 2 ? '#fde047' : '#67e8f9');
+      }
+    }
+  } else {
+    // lightning crackling around the attacker
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + rnd(k + i);
+      stroke(ctx, jagged(c.ax, c.ay, c.ax + Math.cos(a) * (30 + 50 * p.cp), c.ay + Math.sin(a) * (24 + 40 * p.cp), k + i * 9, 14), i % 2 ? '#fef08a' : '#a5f3fc', 2, (0.4 + 0.5 * p.cp) * (1 - p.sp));
+    }
+    if (p.sp > 0 && p.ip <= 0) {
+      const x = lerp(c.ax, c.tx, ease(p.sp));
+      stroke(ctx, [[c.ax, c.ay], [x, lerp(c.ay, c.ty, ease(p.sp))]], '#fde047', 10, 0.8);
+      stroke(ctx, [[c.ax, c.ay], [x, lerp(c.ay, c.ty, ease(p.sp))]], '#ffffff', 3, 1);
+    }
+    if (p.ip > 0) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI + (p.ip > 0.3 ? 0.1 : 0);
+        const len = 200 * ease(p.ip * 3);
+        stroke(ctx, [[c.tx - Math.cos(a) * len, c.ty - Math.sin(a) * len], [c.tx + Math.cos(a) * len, c.ty + Math.sin(a) * len]], i % 2 ? '#fde047' : '#ffffff', 3, 1 - p.ip);
+      }
+      for (let r = 0; r < 3; r++) {
+        const e = clamp01(p.ip * 1.4 - r * 0.12);
+        ellipse(ctx, c.tx, c.ty, 14 + e * 230, 14 + e * 230, r % 2 ? '#67e8f9' : '#fde047', 5 - r, 1 - e);
+      }
+      glow(ctx, c.tx, c.ty, 130 * (1 - p.ip * 0.4), '#fef08a', 0.85 * (1 - p.ip));
+    }
+  }
+}
+
 const STYLES: Record<string, (ctx: CanvasRenderingContext2D, c: UltCine, layer: Layer, p: Phase) => void> = {
   alkefor,
   allen,
@@ -979,6 +1083,8 @@ const STYLES: Record<string, (ctx: CanvasRenderingContext2D, c: UltCine, layer: 
   syphron,
   takame_eudoki: takame,
   titran,
+  fifiare,
+  framezone,
 };
 
 function phases(c: UltCine): Phase {

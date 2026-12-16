@@ -1102,6 +1102,158 @@ export const COMBATANTS: Combatant[] = [
       'Built in the future by Fachzent and operated continuously for ~2,000 years as Alkefor’s incorruptible Celestial Guardian.',
     sigil: 'guardian',
   },
+  {
+    id: 'fifiare',
+    name: 'Fifiare',
+    fullName: 'Fifiare (Blefiare)',
+    shortLabel: 'Fifiare',
+    title: 'Living Flame · Supernova Heart',
+    category: 'powerhouse',
+    role: 'dealer',
+    roleNote:
+      'A being whose body is fire: selective sun-hot heat, flame flight and explosions, escalating into the blue-plasma Blefiare form.',
+    maxHp: 200,
+    chargedEvery: 2,
+    ultMaxCharge: 100,
+    species: 'Living Flame',
+    stats: { offense: 90, defense: 68, tactics: 62, hax: 72, mobility: 80 },
+    tier: 82,
+    tags: ['Fire Body', 'Temperature Control', 'Blefiare Plasma'],
+    kit: [
+      {
+        id: 'fif_passive',
+        slot: 'passive',
+        name: 'Living Flame & Heat Absorption',
+        summary:
+          'His body is fire. Soaks up heat and stolen flames from any source, feeding them back into his own blaze (+20 Ultimate charge per turn).',
+        effectKind: 'absorb',
+        powerRatio: 0.95,
+        triggerRequirement: 'Always Active (On Heat / Fire Hit)',
+        ultGain: 20,
+      },
+      {
+        id: 'fif_lash',
+        slot: 'attack',
+        name: 'Precision Heat Lash',
+        summary:
+          'Shapes his flames into a whip of sun-hot fire and heats a single target without scorching the arena (+28 Ult charge, +1 Charged stack).',
+        effectKind: 'damage',
+        powerRatio: 1.06,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 28,
+      },
+      {
+        id: 'fif_flare',
+        slot: 'charged',
+        name: 'Flame Flight & Flare Detonation',
+        summary:
+          'After 2 basic attacks, rockets skyward on his own flames and compresses fire and heat into a wide explosive blast (+44 Ult charge).',
+        effectKind: 'burst',
+        powerRatio: 1.24,
+        triggerRequirement: 'After 2 Basic Attacks',
+        ultGain: 44,
+      },
+      {
+        id: 'fif_ult',
+        slot: 'ultimate',
+        name: 'Blefiare: Supernova Burst',
+        summary:
+          'Requires 100 Ultimate charge. Heat passes the threshold, the flames turn blue plasma, and he detonates a supernova-level explosion.',
+        effectKind: 'burst',
+        powerRatio: 1.5,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: 'Past every flame there is a star—Blefiare, Supernova Burst!',
+      },
+    ],
+    abilities: [
+      'Fire Body & Temperature Manipulation: His body is fire itself, hot as the Sun; he can raise surrounding temperature beyond 100,000°C or heat a single target selectively.',
+      'Heat & Fire Absorption: Absorbs heat and takes control of other beings’ flames to strengthen his own abilities.',
+      'Flight & Explosive Attacks: Flies on his own flames and concentrates fire and heat into wide-area explosions; needs no oxygen, even in space.',
+      'Second Form — Blefiare: Blue fire/plasma with supernova-level explosions; far stronger but costs far more energy and needs a heat threshold to reach.',
+    ],
+    weakness:
+      'Blefiare drains energy fast and can only be reached after enough heat builds; he returns to normal form by lowering his own temperature.',
+    loreNote:
+      'Living fire who can ignite even in the vacuum of space; his supernova-class second form is Blefiare.',
+    sigil: 'inferno',
+  },
+  {
+    id: 'framezone',
+    name: 'Framezone',
+    fullName: 'Framezone',
+    shortLabel: 'Framezone',
+    title: 'The Faster-Than-Light Speedster',
+    category: 'cosmic',
+    role: 'fighter',
+    roleNote:
+      'FTL speedster who phases through defenses with molecular vibration, heals fast and powers himself with a self-made Speed Force.',
+    maxHp: 190,
+    chargedEvery: 2,
+    ultMaxCharge: 100,
+    species: 'Speedster',
+    stats: { offense: 72, defense: 58, tactics: 74, hax: 84, mobility: 99 },
+    tier: 82,
+    tags: ['FTL Speed', 'Phasing', 'Speed Force'],
+    kit: [
+      {
+        id: 'fz_passive',
+        slot: 'passive',
+        name: 'Accelerated Perception & Healing',
+        summary:
+          'Ordinary events crawl in his accelerated perception while superhuman reflexes and rapid healing keep him moving (+18 Ultimate charge per turn).',
+        effectKind: 'defense',
+        powerRatio: 0.94,
+        triggerRequirement: 'Always Active',
+        ultGain: 18,
+      },
+      {
+        id: 'fz_barrage',
+        slot: 'attack',
+        name: 'Light-Speed Barrage',
+        summary:
+          'Fires a flurry of strikes faster than light, with kinetic shock and aerokinetic pressure waves trailing each blow (+28 Ult charge, +1 Charged stack).',
+        effectKind: 'damage',
+        powerRatio: 1.04,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 28,
+      },
+      {
+        id: 'fz_phase',
+        slot: 'charged',
+        name: 'Molecular Vibration Phase Strike',
+        summary:
+          'After 2 basic attacks, vibrates his molecules to pass straight through guards, walls and barriers and strike from inside them (+44 Ult charge).',
+        effectKind: 'bypass',
+        powerRatio: 1.22,
+        triggerRequirement: 'After 2 Basic Attacks',
+        ultGain: 44,
+      },
+      {
+        id: 'fz_ult',
+        slot: 'ultimate',
+        name: 'Speed Force Overdrive',
+        summary:
+          'Requires 100 Ultimate charge. Runs so fast he generates his own Speed Force, tearing across time and dimensions in a single devastating rush.',
+        effectKind: 'burst',
+        powerRatio: 1.46,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: 'The moment hasn’t even started—Speed Force Overdrive!',
+      },
+    ],
+    abilities: [
+      'Super Speed & Reflexes: Travels faster than light with superhuman reflexes, accelerated perception and superhuman stamina; runs on water and up walls.',
+      'Molecular Vibration & Phasing: Vibrates his molecules to alter how he interacts with matter, passing through solid objects and barriers.',
+      'Aerokinesis & Kinetic Manipulation: Speed generates powerful winds and pressure waves and lets him influence the kinetic energy of objects.',
+      'Time & Dimensional Travel, Speed Force: Surpasses temporal and dimensional limits through speed and generates his own Speed Force; heals at an extraordinary rate.',
+    ],
+    weakness:
+      'Fast but not durable: his defense relies on never being hit, so a strike that finds him mid-vibration lands for full damage.',
+    loreNote:
+      'A pure speed specialist whose every power — phasing, wind, time travel, dimensional travel — flows from moving faster than light.',
+    sigil: 'speed',
+  },
 ];
 
 export const UNPROFILED_ROSTER: UnprofiledCharacter[] = [
@@ -1137,11 +1289,6 @@ export const UNPROFILED_ROSTER: UnprofiledCharacter[] = [
   },
   {
     name: 'Crycpal',
-    status: 'Visual Dossier Only',
-    note: 'Portrait archived without written ability or lore profile.',
-  },
-  {
-    name: 'Fifiare',
     status: 'Visual Dossier Only',
     note: 'Portrait archived without written ability or lore profile.',
   },
