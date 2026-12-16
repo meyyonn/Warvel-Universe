@@ -560,6 +560,9 @@ export function AnimatedFightStage({
       dir: number;
       aura: string;
       figU: number;
+      dodged: boolean;
+      banished: boolean;
+      lastHit: number;
     }
     let cine: ActiveCine | null = null;
     let cineFire = false;
@@ -1714,6 +1717,11 @@ export function AnimatedFightStage({
               dir: isA ? 1 : -1,
               aura: getSigilAuraColor(nextEv.sigil, sideColor),
               figU: fh / 100,
+              dodged:
+                nextEv.damagePct === 0 ||
+                /UNTOUCHABLE|PHASED|FORCE IMMUNE|INDESTRUCTIBLE|BLOCKED|EVADE|DODGE/i.test(nextEv.statusTag || ''),
+              banished: nextEv.statusTag === 'BANISHED',
+              lastHit: -1,
             };
             setCineActiveRef.current(true);
           } else {
@@ -1855,6 +1863,40 @@ export function AnimatedFightStage({
         }
         if (flags.rush && c0.t >= T.chargeEnd && c0.t < T.impactAt + 0.5) {
           c0.atkRig.x = c0.atkRig.homeX + (tX - c0.dir * 50 - c0.atkRig.homeX) * ultEase(spN);
+        }
+        // The target is pinned and keeps getting struck by the ultimate — unless they dodge the first hit
+        if (c0.dodged) {
+          if (c0.t >= T.chargeEnd - 0.15 && c0.t < T.impactAt + 0.55) {
+            const dd = Math.min(1, (c0.t - (T.chargeEnd - 0.15)) / 0.45);
+            const back = Math.sin(Math.min(1, dd) * Math.PI * 0.5);
+            const arc = Math.sin(Math.min(1, dd) * Math.PI);
+            c0.defRig.x = c0.defRig.homeX + c0.dir * 78 * back;
+            c0.defRig.y = c0.defRig.homeY - 34 * arc;
+            c0.defRig.vx = 0;
+            c0.defRig.vy = 0;
+            c0.defRig.dashTimer = 0;
+            c0.defRig.flash = 0;
+            c0.defRig.hitTimer = 0;
+          }
+        } else if (!c0.banished && c0.t >= T.chargeEnd - 0.2) {
+          c0.defRig.x = c0.defRig.homeX;
+          c0.defRig.y = c0.defRig.homeY;
+          c0.defRig.vx = 0;
+          c0.defRig.vy = 0;
+          c0.defRig.dashTimer = 0;
+          c0.defRig.tilt = 0;
+          if (c0.t >= T.impactAt) {
+            c0.defRig.hitTimer = 0.55 + 0.45 * Math.abs(Math.sin(c0.t * 22));
+            const step = Math.floor((c0.t - T.impactAt) / 0.14);
+            if (step !== c0.lastHit && c0.t < T.dur - 0.25) {
+              c0.lastHit = step;
+              c0.defRig.flash = 1;
+              spawnBurst(c0.defRig.x + (Math.random() - 0.5) * 26, c0.defRig.y + (Math.random() - 0.5) * 50, c0.aura, 7, 4.5);
+              shake = Math.max(shake, 5);
+            }
+          } else {
+            c0.defRig.hitTimer = 0;
+          }
         }
         if (flags.squash && c0.t >= T.impactAt && c0.t < T.impactAt + 0.8) {
           c0.defRig.scale = 0.72 + 0.28 * ((c0.t - T.impactAt) / 0.8);
