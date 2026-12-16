@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { FastForward, Pause, Play, RotateCcw } from 'lucide-react';
+import { FastForward, Film, Pause, Play, RotateCcw } from 'lucide-react';
 import { ROLE_META } from '../data/warvelData';
 import type { BattleSimulationResult, Combatant, FightKeyframeEvent, SigilType } from '../types/warvel';
-import { FighterSigil } from './FighterSigil';
+import {
+  ULT_FLAGS,
+  ULT_TIMING,
+  drawUltimate,
+  ultEase,
+  ultimateDim,
+  ultimatePoseProgress,
+  ultimateTimeScale,
+  type UltCine,
+} from './ultimateCinematics';
 
 interface AnimatedFightStageProps {
   teamA: Combatant[];
@@ -13,13 +22,7 @@ interface AnimatedFightStageProps {
   isDark: boolean;
 }
 
-interface UltimateCutsceneState {
-  attacker: Combatant;
-  abilityName: string;
-  line: string;
-  side: 'A' | 'B';
-  aura: string;
-}
+const CUTSCENE_KEY = 'warvel.cutscenes';
 
 type AttackKind = 'punch' | 'kick' | 'slash' | 'cast' | 'ult';
 
@@ -352,16 +355,27 @@ export function AnimatedFightStage({
   const [activeCaption, setActiveCaption] = useState<string>(
     'Fighters poised on the proving ground — press Run Duel to unleash.'
   );
-  const [activeCutscene, setActiveCutscene] = useState<UltimateCutsceneState | null>(null);
+  const [cutscenesOn, setCutscenesOn] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(CUTSCENE_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const [cineActive, setCineActive] = useState<boolean>(false);
 
   const speedRef = useRef(speed);
   const isPlayingRef = useRef(isPlaying);
   const visiblePhasesRef = useRef(visiblePhases);
   const isDarkRef = useRef(isDark);
   const lastCaptionRef = useRef('');
-  const skipCutsceneRef = useRef(false);
+  const skipCineRef = useRef(false);
+  const cutscenesOnRef = useRef(cutscenesOn);
+  const setCineActiveRef = useRef(setCineActive);
 
   speedRef.current = speed;
+  cutscenesOnRef.current = cutscenesOn;
+  setCineActiveRef.current = setCineActive;
   isPlayingRef.current = isPlaying;
   visiblePhasesRef.current = visiblePhases;
   isDarkRef.current = isDark;
@@ -375,8 +389,8 @@ export function AnimatedFightStage({
 
   useEffect(() => {
     setIsPlaying(true);
-    setActiveCutscene(null);
-    skipCutsceneRef.current = false;
+    setCineActive(false);
+    skipCineRef.current = false;
     if (!simulation) {
       const msg = 'Fighters poised on the proving ground — press Run Duel to unleash.';
       lastCaptionRef.current = msg;
@@ -514,8 +528,19 @@ export function AnimatedFightStage({
 
     let eventCursor = 0;
     let clock = 0;
-    let cutsceneTimer = 0;
-    let cutsceneShownForIdx = -1;
+    interface ActiveCine {
+      t: number;
+      impacted: boolean;
+      id: string;
+      atkRig: FighterRig;
+      defRig: FighterRig;
+      atkFighter: Combatant;
+      dir: number;
+      aura: string;
+      figU: number;
+    }
+    let cine: ActiveCine | null = null;
+    let cineFire = false;
     let shake = 0;
     let hitStop = 0;
     let impactFlash = 0;
@@ -1428,6 +1453,25 @@ export function AnimatedFightStage({
       ctx.setLineDash([]);
     };
 
+    const cineBase = (c: ActiveCine): UltCine => ({
+      id: c.id,
+      t: c.t,
+      dur: ULT_TIMING.dur,
+      chargeEnd: ULT_TIMING.chargeEnd,
+      impactAt: ULT_TIMING.impactAt,
+      impacted: c.impacted,
+      ax: c.atkRig.homeX,
+      ay: c.atkRig.homeY,
+      tx: c.defRig.homeX,
+      ty: c.defRig.homeY,
+      dir: c.dir,
+      aura: c.aura,
+      W: width,
+      H: height,
+      now: performance.now() * 0.001,
+      ghost: () => {},
+    });
+
     const renderFrame = (now: number) => {
       const dark = isDarkRef.current;
       const currentPhases = visiblePhasesRef.current;
@@ -1437,33 +1481,48 @@ export function AnimatedFightStage({
 
       const effectiveDt = isPlayingRef.current ? dtRaw * speedRef.current : 0;
 
-      if (cutsceneTimer > 0) {
-        if (skipCutsceneRef.current) {
-          cutsceneTimer = 0;
-          skipCutsceneRef.current = false;
-        } else if (isPlayingRef.current) {
-          cutsceneTimer = Math.max(0, cutsceneTimer - dtRaw);
+      if (cine) {
+        if ((skipCineRef.current || !cutscenesOnRef.current) && cine.t < ULT_TIMING.impactAt) {
+          cine.t = ULT_TIMING.impactAt;
         }
-        if (cutsceneTimer <= 0) {
-          setActiveCutscene(null);
+        skipCineRef.current = false;
+        if (isPlayingRef.current) {
+          const sp = speedRef.current === 2 ? 1.6 : speedRef.current === 0.5 ? 0.8 : 1;
+          cine.t += dtRaw * sp;
+        }
+        if (!cine.impacted && cine.t >= ULT_TIMING.impactAt) {
+          cine.impacted = true;
+          cineFire = true;
+        }
+        if (cine.t >= ULT_TIMING.dur) {
+          cine = null;
+          setCineActiveRef.current(false);
         }
       }
 
-      let simDt = cutsceneTimer > 0 ? 0 : effectiveDt;
-      if (hitStop > 0 && isPlayingRef.current && cutsceneTimer <= 0) {
-        hitStop = Math.max(0, hitStop - dtRaw);
-        simDt = effectiveDt * 0.08;
-      }
-      if (slowMo > 0 && isPlayingRef.current && cutsceneTimer <= 0) {
-        slowMo = Math.max(0, slowMo - dtRaw);
-        simDt *= 0.38;
+      const cineLive = cine !== null && cine.t < ULT_TIMING.impactAt;
+      let simDt = effectiveDt;
+      if (cine && cineLive) {
+        simDt = effectiveDt * ultimateTimeScale({ ...cineBase(cine) });
+      } else {
+        if (hitStop > 0 && isPlayingRef.current) {
+          hitStop = Math.max(0, hitStop - dtRaw);
+          simDt = effectiveDt * 0.08;
+        }
+        if (slowMo > 0 && isPlayingRef.current) {
+          slowMo = Math.max(0, slowMo - dtRaw);
+          simDt *= 0.38;
+        }
       }
       clock += simDt;
 
-      if (simulation && isPlayingRef.current && cutsceneTimer <= 0 && eventCursor < totalEvents) {
+      if (simulation && isPlayingRef.current && eventCursor < totalEvents && (cine === null || cineFire)) {
         const nextEv = events[eventCursor];
         const allowedPhase = Math.max(1, currentPhases);
-        if (nextEv.phaseIndex < allowedPhase && clock >= (eventCursor + 0.25) * eventInterval) {
+        if (
+          cineFire ||
+          (nextEv.phaseIndex < allowedPhase && clock >= (eventCursor + 0.25) * eventInterval)
+        ) {
           const isA = nextEv.attackerSide === 'A';
           const atkIdx = Math.min(nextEv.attackerIdx, (isA ? countA : countB) - 1);
           const defIdx = Math.min(nextEv.targetIdx, (isA ? countB : countA) - 1);
@@ -1473,7 +1532,7 @@ export function AnimatedFightStage({
           const defFighter = isA ? teamB[defIdx] : teamA[defIdx];
 
           // Pick a fighting animation for this attack
-          {
+          if (!cineFire) {
             const slot = nextEv.abilitySlot;
             let kind: AttackKind;
             if (nextEv.isUltimate || slot === 'ultimate') kind = 'ult';
@@ -1485,10 +1544,7 @@ export function AnimatedFightStage({
             atkRig.attackTimer = 1;
           }
 
-          if (nextEv.isUltimate && cutsceneShownForIdx !== eventCursor && !reducedMotion) {
-            cutsceneShownForIdx = eventCursor;
-            cutsceneTimer = speedRef.current === 2 ? 0.68 : 1.15;
-            skipCutsceneRef.current = false;
+          if (!cineFire && nextEv.isUltimate && cutscenesOnRef.current && !reducedMotion) {
             const sideColor = isA
               ? isDarkRef.current
                 ? '#e05656'
@@ -1496,14 +1552,21 @@ export function AnimatedFightStage({
               : isDarkRef.current
                 ? '#5398db'
                 : '#1e5274';
-            setActiveCutscene({
-              attacker: atkFighter,
-              abilityName: nextEv.moveLabel,
-              line: nextEv.ultCutsceneLine || `${atkFighter.shortLabel} unleashes an Ultimate strike!`,
-              side: nextEv.attackerSide,
+            const totalOnSide = isA ? countA : countB;
+            const baseR = totalOnSide >= 5 ? 18 : totalOnSide >= 3 ? 21 : totalOnSide === 2 ? 25 : 31;
+            const fh = baseR * (totalOnSide >= 3 ? 2.3 : totalOnSide === 2 ? 2.6 : 3);
+            cine = {
+              t: 0,
+              impacted: false,
+              id: atkFighter.id,
+              atkRig,
+              defRig,
+              atkFighter,
+              dir: isA ? 1 : -1,
               aura: getSigilAuraColor(nextEv.sigil, sideColor),
-            });
-            updateCaption(`ULTIMATE CUTSCENE · ${atkFighter.name}: "${nextEv.moveLabel}"`);
+              figU: fh / 100,
+            };
+            setCineActiveRef.current(true);
           } else {
             const isLastEvent = eventCursor === totalEvents - 1;
             triggerSignatureStrike(nextEv, atkRig, defRig, defFighter, isA, isLastEvent);
@@ -1520,6 +1583,7 @@ export function AnimatedFightStage({
               }${nextEv.healPct ? ` · +${nextEv.healPct}% HP` : ''})${reactTag}`
             );
             eventCursor += 1;
+            cineFire = false;
           }
         }
       }
@@ -1623,6 +1687,43 @@ export function AnimatedFightStage({
       camFocusX += (width / 2 - camFocusX) * Math.min(1, dtRaw * 4.5);
       camFocusY += (height / 2 - camFocusY) * Math.min(1, dtRaw * 4.5);
 
+      if (cine) {
+        const c0 = cine;
+        const T = ULT_TIMING;
+        const flags = ULT_FLAGS[c0.id] || {};
+        const spN = Math.max(0, Math.min(1, (c0.t - T.chargeEnd) / (T.impactAt - T.chargeEnd)));
+        const pose = ultimatePoseProgress(cineBase(c0));
+        c0.atkRig.attackKind = 'ult';
+        c0.atkRig.attackDur = 1;
+        c0.atkRig.attackTimer = 1 - pose;
+        const tX = c0.defRig.x;
+        if (flags.vanish) {
+          if (c0.t >= T.chargeEnd + 0.1 && c0.t < T.impactAt + 0.25) c0.atkRig.alpha = 0;
+        }
+        if (flags.behind && c0.t >= T.impactAt && c0.t < T.impactAt + 0.9) {
+          c0.atkRig.x = tX + c0.dir * 70;
+          c0.atkRig.y = c0.defRig.y;
+        }
+        if (flags.rush && c0.t >= T.chargeEnd && c0.t < T.impactAt + 0.5) {
+          c0.atkRig.x = c0.atkRig.homeX + (tX - c0.dir * 50 - c0.atkRig.homeX) * ultEase(spN);
+        }
+        if (flags.squash && c0.t >= T.impactAt && c0.t < T.impactAt + 0.8) {
+          c0.defRig.scale = 0.72 + 0.28 * ((c0.t - T.impactAt) / 0.8);
+        }
+        if (c0.t < T.impactAt) {
+          const cpN = Math.min(1, c0.t / T.chargeEnd);
+          const zoom = c0.t < T.chargeEnd ? 1 + 0.3 * ultEase(cpN) : 1.3 - 0.16 * ultEase(spN);
+          const fx = c0.t < T.chargeEnd ? c0.atkRig.x : c0.atkRig.x + (tX - c0.atkRig.x) * 0.5 * ultEase(spN);
+          const fy = c0.t < T.chargeEnd ? c0.atkRig.y : c0.atkRig.y + (c0.defRig.y - c0.atkRig.y) * 0.5 * ultEase(spN);
+          const halfW = width / (2 * zoom);
+          const halfH2 = height / (2 * zoom);
+          camZoom = zoom;
+          camFocusX = Math.max(halfW, Math.min(width - halfW, fx));
+          camFocusY = Math.max(halfH2, Math.min(height - halfH2, fy));
+          ultColor = c0.aura;
+        }
+      }
+
       for (let i = projectiles.length - 1; i >= 0; i--) {
         projectiles[i].progress += simDt * projectiles[i].speed;
         if (projectiles[i].progress >= 1) projectiles.splice(i, 1);
@@ -1695,6 +1796,25 @@ export function AnimatedFightStage({
         ctx.stroke();
         ctx.restore();
       });
+
+      let cineData: UltCine | null = null;
+      if (cine) {
+        const cc = cine;
+        cineData = {
+          ...cineBase(cc),
+          now: nowSec,
+          ghost: (x, y, alpha, tint) => {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+            drawHumanoid(cc.atkFighter, cc.atkRig, cc.figU, tint, tint, cc.atkRig.mimicSigil || cc.atkFighter.sigil, cc.dir, false);
+            ctx.restore();
+          },
+        };
+        ctx.fillStyle = `rgba(2,4,10,${ultimateDim(cineData) * 0.72})`;
+        ctx.fillRect(-500, -300, width + 1000, height + 600);
+        drawUltimate(ctx, cineData, 'back');
+      }
 
       // Scan Cones (X-Ray / 360 Tri-Ocular Vision)
       scanCones.forEach((sc) => {
@@ -2549,6 +2669,8 @@ export function AnimatedFightStage({
         ctx.restore();
       });
 
+      if (cineData) drawUltimate(ctx, cineData, 'front');
+
       if (impactFlash > 0) {
         ctx.fillStyle = `rgba(254, 240, 138, ${impactFlash * 0.28})`;
         ctx.fillRect(0, 0, width, height);
@@ -2612,6 +2734,21 @@ export function AnimatedFightStage({
           ctx.drawImage(canvas, -off * dpr, 0, canvas.width, canvas.height, 0, 0, width, height);
           ctx.restore();
         }
+      }
+
+      if (cine) {
+        const kIn = Math.min(1, cine.t / 0.35);
+        const kOut = 1 - Math.max(0, Math.min(1, (cine.t - (ULT_TIMING.dur - 0.3)) / 0.3));
+        const k = kIn * kOut;
+        const barH = 30 * k;
+        ctx.fillStyle = 'rgba(0,0,0,0.92)';
+        ctx.fillRect(0, 0, width, barH);
+        ctx.fillRect(0, height - barH, width, barH);
+        ctx.fillStyle = cine.aura;
+        ctx.globalAlpha = 0.85 * k;
+        ctx.fillRect(0, barH - 2, width, 2);
+        ctx.fillRect(0, height - barH, width, 2);
+        ctx.globalAlpha = 1;
       }
 
       const avgHpA = rigsA.reduce((s, r) => s + r.displayHp, 0) / countA;
@@ -2716,6 +2853,25 @@ export function AnimatedFightStage({
             Replay
           </button>
 
+          <button
+            type="button"
+            role="switch"
+            aria-checked={cutscenesOn}
+            onClick={() => {
+              const next = !cutscenesOn;
+              setCutscenesOn(next);
+              try {
+                window.localStorage.setItem(CUTSCENE_KEY, next ? 'on' : 'off');
+              } catch {
+                /* storage unavailable */
+              }
+            }}
+            className="min-h-[34px] px-3 py-1 rounded-lg border border-[#cfd9d4] dark:border-[#293832] bg-[#eef2f0] dark:bg-[#1e2c27] text-xs font-semibold text-[#131b18] dark:text-[#f2efe9] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Film className="w-3.5 h-3.5" aria-hidden="true" />
+            Cutscenes: {cutscenesOn ? 'On' : 'Off'}
+          </button>
+
           <div
             className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#e3eae6] dark:bg-[#1e2c27] border border-[#cfd9d4] dark:border-[#293832]"
             role="group"
@@ -2748,67 +2904,17 @@ export function AnimatedFightStage({
           aria-label="Animated 2D fight theater canvas"
         />
 
-        {/* Cinematic Ultimate Cutscene Overlay */}
-        {activeCutscene && (
-          <div
-            role="status"
-            aria-live="assertive"
-            className="absolute inset-0 z-20 bg-[#0b110f]/88 backdrop-blur-xs flex items-center justify-center p-4 sm:p-8"
+        {cineActive && (
+          <button
+            type="button"
+            onClick={() => {
+              skipCineRef.current = true;
+            }}
+            className="absolute right-3 bottom-9 z-20 min-h-[30px] px-2.5 py-1 rounded-lg border border-white/25 bg-black/55 text-[11px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer hover:bg-black/75"
           >
-            <div
-              className="absolute inset-x-0 top-0 h-5 bg-[#050807] border-b border-white/10"
-              aria-hidden="true"
-            />
-            <div
-              className="absolute inset-x-0 bottom-0 h-5 bg-[#050807] border-t border-white/10"
-              aria-hidden="true"
-            />
-            <div className="relative w-full max-w-[660px] flex flex-col sm:flex-row items-center justify-between gap-5 px-5 py-4 rounded-2xl border border-white/15 bg-[#111a17]/95 shadow-2xl">
-              <div className="flex items-center gap-4 min-w-0">
-                <div
-                  className="w-16 h-16 rounded-2xl border-2 flex items-center justify-center shrink-0 shadow-lg"
-                  style={{
-                    borderColor: activeCutscene.aura,
-                    backgroundColor: 'rgba(14, 22, 19, 0.9)',
-                  }}
-                >
-                  <FighterSigil
-                    sigil={activeCutscene.attacker.sigil}
-                    color={activeCutscene.aura}
-                    size={36}
-                  />
-                </div>
-
-                <div className="min-w-0 flex flex-col gap-1">
-                  <div className="flex items-center gap-2 font-mono-label text-[10px] font-bold uppercase tracking-widest">
-                    <span
-                      style={{ color: activeCutscene.aura }}
-                    >
-                      {activeCutscene.side === 'A' ? 'Corner Alpha' : 'Corner Bravo'} · Ultimate Unleashed
-                    </span>
-                  </div>
-                  <div className="font-headline font-extrabold text-xl sm:text-2xl text-[#f2efe9] leading-tight truncate">
-                    {activeCutscene.attacker.name} — {activeCutscene.abilityName}
-                  </div>
-                  <p className="text-xs sm:text-sm italic text-[#d6dfdb]">
-                    &ldquo;{activeCutscene.line}&rdquo;
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  skipCutsceneRef.current = true;
-                  setActiveCutscene(null);
-                }}
-                className="min-h-[34px] px-3 py-1 rounded-lg border border-white/20 bg-white/10 text-xs font-semibold text-[#f2efe9] inline-flex items-center gap-1.5 cursor-pointer hover:bg-white/20 shrink-0"
-              >
-                <FastForward className="w-3.5 h-3.5" aria-hidden="true" />
-                Skip
-              </button>
-            </div>
-          </div>
+            <FastForward className="w-3.5 h-3.5" aria-hidden="true" />
+            Skip
+          </button>
         )}
       </div>
     </div>
