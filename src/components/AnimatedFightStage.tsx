@@ -29,6 +29,7 @@ type AttackKind = 'punch' | 'kick' | 'slash' | 'cast' | 'ult';
 interface FighterRig {
   side: 'A' | 'B';
   homeX: number;
+  restX: number;
   homeY: number;
   x: number;
   y: number;
@@ -492,6 +493,7 @@ export function AnimatedFightStage({
       return {
         side,
         homeX: p.x,
+        restX: p.x,
         homeY: p.y,
         x: p.x,
         y: p.y,
@@ -1677,9 +1679,9 @@ export function AnimatedFightStage({
       chargeEnd: ULT_TIMING.chargeEnd,
       impactAt: ULT_TIMING.impactAt,
       impacted: c.impacted,
-      ax: c.atkRig.homeX,
+      ax: c.atkRig.restX,
       ay: c.atkRig.homeY,
-      tx: c.defRig.homeX,
+      tx: c.defRig.restX,
       ty: c.defRig.homeY,
       dir: c.dir,
       aura: c.aura,
@@ -1837,6 +1839,13 @@ export function AnimatedFightStage({
 
         if (rig.dashTimer > 0) {
           rig.dashTimer = Math.max(0, rig.dashTimer - simDt);
+          if (rig.dashTimer <= 0) {
+            // Stay where the dash ended (unless it passed through the opponent)
+            const foes = rig.side === 'A' ? rigsB : rigsA;
+            const foeX = foes.length ? foes.reduce((a, r) => a + r.x, 0) / foes.length : rig.homeX;
+            const stayedOnOwnSide = rig.side === 'A' ? rig.dashTargetX < foeX - 12 : rig.dashTargetX > foeX + 12;
+            rig.restX = stayedOnOwnSide ? rig.dashTargetX : rig.homeX;
+          }
           rig.x += (rig.dashTargetX - rig.x) * Math.min(1, simDt * 24);
           rig.y += (rig.dashTargetY - rig.y) * Math.min(1, simDt * 24);
         } else {
@@ -1851,10 +1860,10 @@ export function AnimatedFightStage({
               ? rig.homeY + 14
               : rig.homeY + rig.hoverOffset;
           const targetX = rig.isBanished
-            ? rig.homeX + (rig.side === 'A' ? -120 : 120)
+            ? rig.restX + (rig.side === 'A' ? -120 : 120)
             : rig.hp <= 0
-              ? rig.homeX + (rig.side === 'A' ? -24 : 24)
-              : rig.homeX;
+              ? rig.restX + (rig.side === 'A' ? -24 : 24)
+              : rig.restX;
           rig.x += (targetX - rig.x) * Math.min(1, simDt * 8.5);
           rig.y += (targetY - rig.y) * Math.min(1, simDt * 8.5);
         }
@@ -1927,7 +1936,7 @@ export function AnimatedFightStage({
           c0.atkRig.y = c0.defRig.y;
         }
         if (flags.rush && c0.t >= T.chargeEnd && c0.t < T.impactAt + 0.5) {
-          c0.atkRig.x = c0.atkRig.homeX + (tX - c0.dir * 50 - c0.atkRig.homeX) * ultEase(spN);
+          c0.atkRig.x = c0.atkRig.restX + (tX - c0.dir * 50 - c0.atkRig.restX) * ultEase(spN);
         }
         // The target is pinned and keeps getting struck by the ultimate — unless they dodge the first hit
         if (c0.dodged) {
@@ -1935,7 +1944,7 @@ export function AnimatedFightStage({
             const dd = Math.min(1, (c0.t - (T.chargeEnd - 0.15)) / 0.45);
             const back = Math.sin(Math.min(1, dd) * Math.PI * 0.5);
             const arc = Math.sin(Math.min(1, dd) * Math.PI);
-            c0.defRig.x = c0.defRig.homeX + c0.dir * 78 * back;
+            c0.defRig.x = c0.defRig.restX + c0.dir * 78 * back;
             c0.defRig.y = c0.defRig.homeY - 34 * arc;
             c0.defRig.vx = 0;
             c0.defRig.vy = 0;
@@ -1944,7 +1953,7 @@ export function AnimatedFightStage({
             c0.defRig.hitTimer = 0;
           }
         } else if (!c0.banished && c0.t >= T.chargeEnd - 0.2) {
-          c0.defRig.x = c0.defRig.homeX;
+          c0.defRig.x = c0.defRig.restX;
           c0.defRig.y = c0.defRig.homeY;
           c0.defRig.vx = 0;
           c0.defRig.vy = 0;
