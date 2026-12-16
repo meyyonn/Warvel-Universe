@@ -112,6 +112,12 @@ export function FighterSigil({ sigil, color, size = 24 }: FighterSigilProps) {
           <path d="M12 21c-1.6 0-2.6-1.2-2.6-2.6 0-1.3 1.2-2 2.6-3.4 1.4 1.4 2.6 2.1 2.6 3.4 0 1.4-1 2.6-2.6 2.6Z" />
         </>
       )}
+      {sigil === 'circuit' && (
+        <>
+          <rect x="8" y="8" width="8" height="8" rx="1" />
+          <path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.5 5.5L8 8M16 16l2.5 2.5M18.5 5.5L16 8M8 16l-2.5 2.5" />
+        </>
+      )}
       {sigil === 'speed' && (
         <>
           <path d="M3 8h9M2 12h12M4 16h8" />

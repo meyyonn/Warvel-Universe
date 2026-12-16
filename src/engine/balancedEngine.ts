@@ -74,6 +74,7 @@ export const FIGHTER_TWEAKS: Record<string, Partial<CombatantStats>> = {
   titran: { offense: -2, defense: 2 },
   fifiare: { offense: -3, defense: 3 },
   framezone: { offense: 6, defense: -6 },
+  omnix: { offense: 7, defense: -7 },
 };
 
 export function balanceStats(fighter: Combatant): CombatantStats {

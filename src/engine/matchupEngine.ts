@@ -1066,6 +1066,23 @@ function runLoreCombatSimulation(
           actor.hp = Math.max(1, actor.hp - Math.round(actor.maxHp * 0.06));
           isCrit = true;
         }
+      } else if (fId === 'omnix') {
+        atkCategory = 'weapon';
+        if (chosenAbility.slot === 'attack') {
+          rawDmg = 40 + actor.fighter.stats.tactics * 0.36;
+          statusTag = 'SYSTEM HACK';
+        } else if (chosenAbility.slot === 'charged') {
+          rawDmg = 56 + actor.fighter.stats.tactics * 0.4;
+          statusTag = 'ROBOT BODIES';
+          loreReaction = 'Several robotic bodies attack under one mind';
+          isCrit = true;
+        } else {
+          atkCategory = 'energy';
+          rawDmg = 88 + actor.fighter.stats.tactics * 0.5;
+          statusTag = 'ASSIMILATION';
+          loreReaction = 'Compatible systems are assimilated into one strike';
+          isCrit = true;
+        }
       } else if (fId === 'framezone') {
         atkCategory = 'physical';
         if (chosenAbility.slot === 'attack') {

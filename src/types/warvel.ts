@@ -38,7 +38,8 @@ export type SigilType =
   | 'guardian'
   | 'morph'
   | 'inferno'
-  | 'speed';
+  | 'speed'
+  | 'circuit';
 
 export type KitSlotType = 'passive' | 'attack' | 'charged' | 'ultimate';
 

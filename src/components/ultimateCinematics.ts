@@ -1068,6 +1068,74 @@ function framezone(ctx: CanvasRenderingContext2D, c: UltCine, layer: Layer, p: P
   }
 }
 
+function omnix(ctx: CanvasRenderingContext2D, c: UltCine, layer: Layer, p: Phase) {
+  const k = Math.floor(c.now * 14);
+  if (layer === 'back') {
+    // digital grid washes over the arena
+    const gA = 0.35 * ease(p.cp) * (1 - p.ip * 0.8);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = '#2dd4bf';
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = gA;
+    for (let x = 0; x <= c.W; x += 44) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, c.H);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= c.H; y += 44) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(c.W, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // falling code streams
+    for (let i = 0; i < 26; i++) {
+      const x = rnd(i) * c.W;
+      const y = ((c.now * (80 + rnd(i + 2) * 120) + rnd(i + 4) * 400) % (c.H + 60)) - 30;
+      stroke(ctx, [[x, y], [x, y + 16 + rnd(i + 6) * 22]], i % 3 ? '#2dd4bf' : '#ccfbf1', 2, 0.6 * ease(p.cp) * (1 - p.ip));
+    }
+  } else {
+    // robot bodies assemble around the attacker, then flash to the target
+    for (let i = 0; i < 4; i++) {
+      const bx = c.ax + c.dir * (22 + i * 26) - (i % 2) * 6;
+      const by = c.ay + (i % 2 ? 22 : -22);
+      const a = ease(p.cp * 1.6 - i * 0.18) * (1 - ease(p.sp));
+      if (a <= 0.02) continue;
+      c.ghost(bx, by, 0.55 * a, '#2dd4bf');
+      stroke(ctx, jagged(c.ax, c.ay, bx, by, k + i * 5, 10, 4), '#5eead4', 1.5, 0.8 * a);
+    }
+    if (p.sp > 0 && p.ip <= 0) {
+      for (let i = 0; i < 4; i++) {
+        const u = clamp01(ease(p.sp) * 1.1 - i * 0.05);
+        const x = lerp(c.ax + c.dir * (22 + i * 26), c.tx, u);
+        const y = lerp(c.ay + (i % 2 ? 22 : -22), c.ty + (i - 1.5) * 10, u);
+        stroke(ctx, [[x - c.dir * 40, y], [x, y]], '#2dd4bf', 4, 0.9);
+        dot(ctx, x, y, 5, '#ffffff', 1);
+      }
+    }
+    if (p.ip > 0) {
+      for (let i = 0; i < 14; i++) {
+        const sx = c.tx + (rnd(i + k) - 0.5) * 120;
+        const sy = c.ty + (rnd(i + k * 2) - 0.5) * 140;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = (1 - p.ip) * 0.85;
+        ctx.fillStyle = i % 2 ? '#2dd4bf' : '#ccfbf1';
+        ctx.fillRect(sx, sy, 10 + rnd(i) * 26, 3);
+        ctx.restore();
+      }
+      for (let r = 0; r < 3; r++) {
+        const e = clamp01(p.ip * 1.4 - r * 0.12);
+        ellipse(ctx, c.tx, c.ty, 14 + e * 220, 14 + e * 220, r % 2 ? '#ccfbf1' : '#2dd4bf', 5 - r, 1 - e, r === 1 ? [10, 8] : undefined);
+      }
+      glow(ctx, c.tx, c.ty, 120 * (1 - p.ip * 0.4), '#5eead4', 0.8 * (1 - p.ip));
+    }
+  }
+}
+
 const STYLES: Record<string, (ctx: CanvasRenderingContext2D, c: UltCine, layer: Layer, p: Phase) => void> = {
   alkefor,
   allen,
@@ -1085,6 +1153,7 @@ const STYLES: Record<string, (ctx: CanvasRenderingContext2D, c: UltCine, layer: 
   titran,
   fifiare,
   framezone,
+  omnix,
 };
 
 function phases(c: UltCine): Phase {

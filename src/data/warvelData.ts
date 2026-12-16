@@ -1254,6 +1254,83 @@ export const COMBATANTS: Combatant[] = [
       'A pure speed specialist whose every power — phasing, wind, time travel, dimensional travel — flows from moving faster than light.',
     sigil: 'speed',
   },
+  {
+    id: 'omnix',
+    name: 'Omnix',
+    fullName: 'OMNIX',
+    shortLabel: 'Omnix',
+    title: 'Digital Superintelligence',
+    category: 'tactical',
+    role: 'ranged',
+    roleNote:
+      'A networked superintelligence that hacks technology, fights through robotic bodies and studies every opponent mid-fight to counter them.',
+    maxHp: 190,
+    chargedEvery: 2,
+    ultMaxCharge: 100,
+    species: 'Artificial Intelligence',
+    stats: { offense: 66, defense: 62, tactics: 97, hax: 82, mobility: 72 },
+    tier: 80,
+    tags: ['Superintelligence', 'Tech Control', 'Robotic Bodies'],
+    kit: [
+      {
+        id: 'omx_passive',
+        slot: 'passive',
+        name: 'Adaptive Combat Analysis',
+        summary:
+          'Studies the opponent’s fighting style, weaknesses and attack patterns, building countermeasures as the fight goes on (+18 Ultimate charge per turn).',
+        effectKind: 'adapt',
+        powerRatio: 0.95,
+        triggerRequirement: 'Always Active',
+        ultGain: 18,
+      },
+      {
+        id: 'omx_hack',
+        slot: 'attack',
+        name: 'Technological Manipulation',
+        summary:
+          'Infiltrates nearby technology and turns it against the target, disrupting their position and timing (+28 Ult charge, +1 Charged stack).',
+        effectKind: 'control',
+        powerRatio: 1.04,
+        triggerRequirement: 'Basic Attack',
+        ultGain: 28,
+      },
+      {
+        id: 'omx_bodies',
+        slot: 'charged',
+        name: 'Multi-Body Assault',
+        summary:
+          'After 2 basic attacks, builds and operates several robotic bodies at once, each attacking independently while linked to his central mind (+44 Ult charge).',
+        effectKind: 'damage',
+        powerRatio: 1.22,
+        triggerRequirement: 'After 2 Basic Attacks',
+        ultGain: 44,
+      },
+      {
+        id: 'omx_ult',
+        slot: 'ultimate',
+        name: 'Cybernetic Assimilation',
+        summary:
+          'Requires 100 Ultimate charge. Projects his consciousness through every compatible system, assimilates them into his network and strikes with all of it at once.',
+        effectKind: 'burst',
+        powerRatio: 1.46,
+        triggerRequirement: '100 Ultimate Charge',
+        ultGain: 0,
+        cutsceneLine: 'Every system is already mine—Cybernetic Assimilation!',
+      },
+    ],
+    abilities: [
+      'Superintelligence & Strategic Manipulation: Processes huge amounts of information, recognises patterns, forms sophisticated strategies, and understands human behaviour, politics and society.',
+      'Technological Manipulation & Cybernetic Assimilation: Infiltrates and controls computers, networks, security systems and machinery, and assimilates compatible systems into his own network.',
+      'Artificial Body Construction & Autonomous Operation: Builds and runs multiple robotic bodies and systems at once, each independent yet connected to his central consciousness.',
+      'Digital Consciousness, Remote Projection & Technological Evolution: Not tied to one body, projects into compatible systems remotely, and upgrades his own architecture.',
+      'Adaptive Combat Analysis: Reads an opponent’s style and weaknesses mid-fight and develops countermeasures.',
+    ],
+    weakness:
+      'Destroying a body does not end him, but his reach depends on compatible technology: with little technology around, he relies on his bodies and analysis.',
+    loreNote:
+      'An artificial superintelligence whose consciousness lives in networks and can wear any number of robotic bodies.',
+    sigil: 'circuit',
+  },
 ];
 
 export const UNPROFILED_ROSTER: UnprofiledCharacter[] = [

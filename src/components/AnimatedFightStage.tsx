@@ -290,6 +290,17 @@ function drawCanvasSigil(
     ctx.beginPath();
     ctx.arc(0, r * 0.3, r * 0.22, 0, Math.PI * 2);
     ctx.fill();
+  } else if (sigil === 'circuit') {
+    ctx.strokeRect(-r * 0.4, -r * 0.4, r * 0.8, r * 0.8);
+    ctx.moveTo(0, -r * 0.4);
+    ctx.lineTo(0, -r);
+    ctx.moveTo(0, r * 0.4);
+    ctx.lineTo(0, r);
+    ctx.moveTo(-r * 0.4, 0);
+    ctx.lineTo(-r, 0);
+    ctx.moveTo(r * 0.4, 0);
+    ctx.lineTo(r, 0);
+    ctx.stroke();
   } else if (sigil === 'speed') {
     ctx.moveTo(r * 0.2, -r);
     ctx.lineTo(-r * 0.5, r * 0.1);
@@ -357,6 +368,8 @@ function getSigilAuraColor(sigil: SigilType, fallback: string): string {
       return '#fb923c';
     case 'speed':
       return '#fde047';
+    case 'circuit':
+      return '#14b8a6';
     default:
       return fallback;
   }
@@ -1281,6 +1294,58 @@ export function AnimatedFightStage({
           }
           spawnBurst(defRig.x, defRig.y, c2, 60, 10, -0.05);
           spawnBurst(defRig.x, defRig.y, c1, 40, 8, -0.03);
+        }
+      } else if (abId.startsWith('omx_')) {
+        const tc = '#2dd4bf';
+        if (abId === 'omx_hack') {
+          sigilVfx.push({ type: 'loop_ring', x: defRig.x, y: defRig.y, life: 1, color: tc, size: 40 });
+          beams.push({
+            x0: atkRig.x + dir * 10,
+            y0: atkRig.y - 12,
+            x1: defRig.x,
+            y1: defRig.y,
+            life: 0.7,
+            color: tc,
+            coreColor: '#ccfbf1',
+            width: 4,
+          });
+        } else if (abId === 'omx_bodies') {
+          for (let i = 0; i < 4; i++) {
+            projectiles.push({
+              x0: atkRig.x,
+              y0: atkRig.y - 30 + i * 16,
+              x1: defRig.x,
+              y1: defRig.y + (i - 1.5) * 12,
+              progress: 0,
+              speed: 7 + i * 0.5,
+              arcHeight: 16,
+              color: tc,
+              kind: 'orb',
+            });
+          }
+          shockwaves.push({
+            x: defRig.x,
+            y: defRig.y,
+            radius: 10,
+            maxRadius: 110,
+            life: 1,
+            color: tc,
+            lineWidth: 3.5,
+          });
+        } else {
+          for (let w = 0; w < 3; w++) {
+            shockwaves.push({
+              x: defRig.x,
+              y: defRig.y,
+              radius: 10 + w * 8,
+              maxRadius: 160 + w * 60,
+              life: 1.1 + w * 0.1,
+              color: w % 2 ? '#ccfbf1' : tc,
+              lineWidth: 6 - w,
+            });
+          }
+          sigilVfx.push({ type: 'loop_ring', x: defRig.x, y: defRig.y, life: 1.2, color: tc, size: 76 });
+          spawnBurst(defRig.x, defRig.y, tc, 40, 8, 0.02);
         }
       } else if (abId.startsWith('fz_')) {
         const yc = '#fde047';
@@ -2408,6 +2473,23 @@ export function AnimatedFightStage({
             ctx.globalAlpha = 0.85;
             bolt(pelvis.x - 4, pelvis.y + 6, bFoot.x, bFoot.y - 2, k, 8, '#fef08a', 1.4);
             bolt(neck.x - 2, neck.y + 4, bHand.x, bHand.y, k + 9, 8, '#67e8f9', 1.4);
+          } else if (gid === 'omnix') {
+            ctx.globalCompositeOperation = 'lighter';
+            for (let i = 0; i < 3; i++) {
+              const ang = t * 1.8 + (i / 3) * Math.PI * 2;
+              const dx = Math.cos(ang) * 26;
+              const dy = Math.sin(ang) * 10 - 22;
+              ctx.strokeStyle = 'rgba(45,212,191,0.5)';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(mid.x, mid.y);
+              ctx.lineTo(mid.x + dx, mid.y + dy);
+              ctx.stroke();
+              ctx.fillStyle = '#0f172a';
+              ctx.fillRect(mid.x + dx - 3.5, mid.y + dy - 3.5, 7, 7);
+              ctx.fillStyle = '#2dd4bf';
+              ctx.fillRect(mid.x + dx - 1.2, mid.y + dy - 1.2, 2.4, 2.4);
+            }
           } else if (gid === 'hazarillo') {
             ctx.fillStyle = '#6b5a3f';
             ctx.strokeStyle = '#2b2214';
@@ -2696,6 +2778,23 @@ export function AnimatedFightStage({
             ctx.beginPath();
             ctx.arc(headC.x - 0.5, headC.y - 1, 9, Math.PI, Math.PI * 2);
             ctx.fill();
+          } else if (gid === 'omnix') {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(headC.x - 9, headC.y - 8, 18, 15);
+            ctx.fillStyle = '#2dd4bf';
+            const bl = Math.floor(t * 3) % 2;
+            ctx.fillRect(headC.x + 0.5, headC.y - 3, 8, 2.4);
+            ctx.fillRect(headC.x + 0.5, headC.y + 1.2, bl ? 5 : 8, 2);
+            ctx.strokeStyle = '#2dd4bf';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.moveTo(headC.x - 3, headC.y - 8);
+            ctx.lineTo(headC.x - 3, headC.y - 15);
+            ctx.stroke();
+            ctx.fillStyle = '#2dd4bf';
+            ctx.beginPath();
+            ctx.arc(headC.x - 3, headC.y - 16, 1.8, 0, Math.PI * 2);
+            ctx.fill();
           } else if (gid === 'gigamonit') {
             ctx.fillStyle = '#fef3c7';
             ctx.strokeStyle = '#7c2d12';
@@ -2868,6 +2967,19 @@ export function AnimatedFightStage({
                 ctx.fill();
               }
             }
+          } else if (gid === 'omnix') {
+            ctx.strokeStyle = '#2dd4bf';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(mid.x - 5, mid.y - 12);
+            ctx.lineTo(mid.x - 5, mid.y - 2);
+            ctx.lineTo(mid.x + 3, mid.y - 2);
+            ctx.lineTo(mid.x + 3, mid.y + 8);
+            ctx.moveTo(mid.x + 5, mid.y - 10);
+            ctx.lineTo(mid.x + 5, mid.y + 12);
+            ctx.stroke();
+            ctx.fillStyle = '#2dd4bf';
+            ctx.fillRect(mid.x - 1.5, mid.y - 7, 3, 3);
           } else if (gid === 'gigamonit') {
             ctx.fillStyle = '#7c2d12';
             ctx.beginPath();
